@@ -47,6 +47,9 @@ export const metadata: Metadata = {
   title: "Raqam-AI — Urdu AI Financial Literacy & Budgeting Platform",
   description:
     "A financially literate Pakistani friend who understands your finances, explains them in Urdu, helps you make better decisions, and safely performs a small set of useful actions on your behalf.",
+  verification: {
+    google: "7bM1AXE0vSsjMrESa4Ar_2r-EGM8jPeUtPBVn1SyOxQ",
+  },
 };
 
 // Warm-ledger palette for Clerk's own auth widgets. The detailed per-element
