@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { Analytics } from "@vercel/analytics/next";
 import {
   Geist,
   Geist_Mono,
@@ -83,6 +84,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-[#F7F4EC] text-[#14231B]">
         <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>
+        <Analytics />
       </body>
     </html>
   );

@@ -16,6 +16,7 @@
     "@base-ui/react": "^1.7.0",
     "@clerk/nextjs": "^7.8.2",
     "@openai/agents": "^0.17.0",
+    "@vercel/analytics": "2.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "convex": "^1.45.0",

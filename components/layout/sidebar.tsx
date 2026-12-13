@@ -15,11 +15,15 @@ import {
   Upload,
   LogOut,
   Menu,
+  Search,
+  Keyboard,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useKeyboardShortcuts } from "@/components/keyboard/KeyboardShortcutsProvider";
+import { Kbd, useModKeyLabel } from "@/components/keyboard/Kbd";
 import {
   MobileMoreSheet,
   isMobileMoreRoute,
@@ -118,6 +122,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { t } = useLanguage();
+  const { openPalette, openHelp } = useKeyboardShortcuts();
+  const mod = useModKeyLabel();
 
   const displayName = user?.name || user?.username || t("nav.userFallback");
   const displayContact = user?.email || user?.phone || user?.username || "";
@@ -182,6 +188,21 @@ export function Sidebar() {
         </p>
       </div>
 
+      {/* Command palette entry — mirrors Ctrl/⌘+K for mouse users */}
+      <button
+        type="button"
+        onClick={openPalette}
+        aria-keyshortcuts="Control+K Meta+K"
+        className="-mt-2 flex min-h-11 items-center gap-2.5 rounded-[12px] border border-white/[0.12] bg-white/[0.05] px-3 text-[14px] text-[#B9CFC1] outline-none transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
+      >
+        <Search className="h-[18px] w-[18px] shrink-0 text-[#8FB49E]" aria-hidden />
+        <span className="flex-1 text-start">{t("keyboard.openPalette")}</span>
+        <span aria-hidden className="inline-flex items-center gap-1" dir="ltr">
+          <Kbd tone="dark">{mod}</Kbd>
+          <Kbd tone="dark">K</Kbd>
+        </span>
+      </button>
+
       <nav
         className="flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-visible"
         aria-label={t("nav.sectionMain")}
@@ -223,6 +244,16 @@ export function Sidebar() {
             ) : null}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={openHelp}
+          aria-label={t("keyboard.openHelp")}
+          aria-keyshortcuts="Shift+?"
+          title={`${t("keyboard.openHelp")} (?)`}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-[#8FB49E] outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
+        >
+          <Keyboard className="h-5 w-5" aria-hidden />
+        </button>
         <SignOutButton redirectUrl="/login">
           <button
             type="button"

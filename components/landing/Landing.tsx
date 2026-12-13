@@ -8,6 +8,9 @@ import { HeroCallDemo } from "./HeroCallDemo";
 import { LanguageGap } from "./LanguageGap";
 import { LandingChatDemo } from "./LandingChatDemo";
 import { VoiceOrb } from "@/components/assistant/VoiceOrb";
+import { FeatureCarousel } from "./FeatureCarousel";
+import { SkipLink } from "@/components/keyboard/SkipLink";
+import { withLang } from "@/lib/marketing/features";
 
 type Lang = "ur" | "en";
 
@@ -60,6 +63,13 @@ const COPY = {
     finalBody: "اکاؤنٹ بنانے میں ایک منٹ لگتا ہے۔ پہلا سوال اردو میں پوچھیں۔",
     footer: "رقم، اردو میں آپ کا مالی معاون",
     langToggle: "English",
+    navFeatures: "سہولیات",
+    skip: "مواد پر جائیں",
+    featuresEyebrow: "ایک معاون، کئی کام",
+    featuresTitle: "رقم آپ کے لیے کیا کر سکتا ہے",
+    featuresBody:
+      "ہر کارڈ ایک سہولت ہے۔ کسی بھی کارڈ پر کلک کریں تو اس کا اپنا صفحہ کھلے گا، جہاں مثال اور استعمال کا طریقہ دیا گیا ہے۔",
+    featuresAll: "سب سہولیات ایک صفحے پر",
   },
   en: {
     brand: "Raqam",
@@ -109,6 +119,13 @@ const COPY = {
     finalBody: "Creating an account takes a minute. Ask your first question in Urdu.",
     footer: "Raqam, your money assistant in Urdu",
     langToggle: "اردو",
+    navFeatures: "Features",
+    skip: "Skip to content",
+    featuresEyebrow: "One assistant, many jobs",
+    featuresTitle: "What Raqam can do for you",
+    featuresBody:
+      "Each card is a feature. Open any card for its own page, with an example and how to use it.",
+    featuresAll: "All features on one page",
   },
 } as const;
 
@@ -119,8 +136,16 @@ const LATTICE = {
   backgroundSize: "22px 22px",
 } as const;
 
-export function Landing() {
-  const [lang, setLang] = React.useState<Lang>("ur");
+export function Landing({ initialLang = "ur" }: { initialLang?: Lang }) {
+  const [lang, setLangState] = React.useState<Lang>(initialLang);
+  // Keep ?lang in the URL so links back from feature pages land in the same language.
+  const setLang = (next: Lang) => {
+    setLangState(next);
+    const url = new URL(window.location.href);
+    if (next === "en") url.searchParams.set("lang", "en");
+    else url.searchParams.delete("lang");
+    window.history.replaceState(window.history.state, "", url.toString());
+  };
   const c = COPY[lang];
   const dir = lang === "ur" ? "rtl" : "ltr";
   const reduceMotion = useReducedMotion();
@@ -153,6 +178,7 @@ export function Landing() {
 
   return (
     <div dir={dir} className="min-h-screen bg-[#F7F4EC] text-[#14231B]">
+      <SkipLink label={c.skip} />
       {/* ── Hero: deep ledger green, the same ground as the call screen ── */}
       <section className="relative overflow-hidden bg-[#0B3B26] text-[#EAF1EB]">
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={LATTICE} />
@@ -177,6 +203,12 @@ export function Landing() {
               </span>
             </Link>
             <div className="flex items-center gap-1.5 sm:gap-2">
+              <a
+                href="#features"
+                className="hidden min-h-11 items-center rounded-full px-3.5 text-[14px] text-[#DCE7DF] transition-colors hover:bg-white/10 md:inline-flex"
+              >
+                {c.navFeatures}
+              </a>
               <button
                 type="button"
                 onClick={() => setLang(ur ? "en" : "ur")}
@@ -200,7 +232,7 @@ export function Landing() {
           </nav>
         </header>
 
-        <div className="relative z-[1] mx-auto grid max-w-[1200px] items-center gap-12 px-5 pb-20 pt-8 sm:px-8 lg:min-h-[min(calc(100dvh-76px),860px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:pb-24">
+        <div id="main-content" tabIndex={-1} className="relative z-[1] mx-auto grid max-w-[1200px] items-center outline-none gap-12 px-5 pb-20 pt-8 sm:px-8 lg:min-h-[min(calc(100dvh-76px),860px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:pb-24">
           <motion.div {...enter(0)} className="flex flex-col gap-6">
             <h1
               className={
@@ -257,6 +289,40 @@ export function Landing() {
             <HeroCallDemo key={lang} lang={lang} />
           </motion.div>
         </div>
+      </section>
+
+      {/* ── Features: one card per feature, each with its own page ── */}
+      <section
+        id="features"
+        aria-labelledby="features-title"
+        className="scroll-mt-4 overflow-hidden py-20 sm:py-24"
+      >
+        <div className="mx-auto mb-10 flex max-w-[1100px] flex-col gap-4 px-5 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+          <div className="flex max-w-[620px] flex-col gap-3">
+            <span className="w-fit rounded-full bg-[#E6EFE9] px-3 py-1 text-[13px] font-semibold text-[#0F5132]">
+              {c.featuresEyebrow}
+            </span>
+            <h2
+              id="features-title"
+              className={
+                ur
+                  ? "text-[clamp(28px,4vw,40px)] font-bold leading-[1.8]"
+                  : "text-[clamp(28px,4vw,42px)] font-extrabold leading-[1.12] tracking-[-0.02em]"
+              }
+              style={{ fontFamily: display }}
+            >
+              {c.featuresTitle}
+            </h2>
+            <p className="max-w-[52ch] text-[16px] leading-[2] text-[#4C5A52]">{c.featuresBody}</p>
+          </div>
+          <Link
+            href={withLang("/features", lang)}
+            className="inline-flex min-h-11 w-fit shrink-0 items-center rounded-full border border-[#0F5132] px-5 text-[14px] font-semibold text-[#0F5132] transition-colors hover:bg-[#0F5132] hover:text-white"
+          >
+            {c.featuresAll}
+          </Link>
+        </div>
+        <FeatureCarousel lang={lang} />
       </section>
 
       {/* ── The language gap ── */}
