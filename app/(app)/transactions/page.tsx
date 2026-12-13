@@ -28,6 +28,7 @@ import {
 } from "@/components/shared/DataStates";
 import { ArrowLeftRight } from "lucide-react";
 import { budgetThresholdSeverity } from "@/lib/finance/calculations";
+import { useNewTransactionShortcut } from "@/components/keyboard/KeyboardShortcutsProvider";
 import { formatPKR } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 
@@ -158,6 +159,7 @@ export default function TransactionsPage() {
     setEditId(null);
     setFormOpen(true);
   };
+  useNewTransactionShortcut(handleAdd);
 
   const handleEdit = (tx: Transaction) => {
     setEditId(tx.id);

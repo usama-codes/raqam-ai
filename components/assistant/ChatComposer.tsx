@@ -238,6 +238,7 @@ export function ChatComposer({
             </AnimatePresence>
             <textarea
               ref={textareaRef}
+              data-chat-composer
               value={value}
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}

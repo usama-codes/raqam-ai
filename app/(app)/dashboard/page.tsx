@@ -26,6 +26,7 @@ import { TrendChart } from "@/components/dashboard/TrendChart";
 import { useMonthlyTrend } from "@/hooks/useMonthlyTrend";
 import { BudgetProgressBar } from "@/components/budgets/BudgetProgressBar";
 import { formatPKR } from "@/lib/i18n/format";
+import { useNewTransactionShortcut } from "@/components/keyboard/KeyboardShortcutsProvider";
 
 function pkr(n: string | number) {
   return typeof n === "number" ? formatPKR(n) : `Rs. ${n}`;
@@ -50,6 +51,7 @@ export default function DashboardPage() {
   const openAddTransaction = React.useCallback(() => {
     setFormOpen(true);
   }, []);
+  useNewTransactionShortcut(openAddTransaction);
 
   const handleFormSubmit = React.useCallback(
     async (data: TransactionFormData) => {
