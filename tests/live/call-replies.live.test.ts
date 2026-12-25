@@ -122,6 +122,7 @@ describe.skipIf(!KEY)("Call Raqam replies — live", () => {
           { userMessage: c.says, preferredLanguage: "ur", conversationHistory: [] },
           ctx,
           api,
+          { credentials: { provider: "gemini", apiKey: KEY! } },
         );
         const ms = Date.now() - started;
         const wanted = Array.isArray(c.intent) ? c.intent : [c.intent];

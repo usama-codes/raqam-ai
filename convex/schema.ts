@@ -1,6 +1,15 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+/** Mirrors AI_PROVIDERS in lib/ai/providers.ts (checked by tests/integration/ai-keys.test.ts). */
+export const aiProvider = v.union(
+  v.literal("gemini"),
+  v.literal("openai"),
+  v.literal("anthropic"),
+  v.literal("groq"),
+  v.literal("openrouter"),
+);
+
 export default defineSchema({
   // ─── Users ───────────────────────────────────────────────────────────────
   users: defineTable({
@@ -271,6 +280,20 @@ export default defineSchema({
     periodKey: v.string(),
     channels: v.array(v.union(v.literal("email"), v.literal("sms"))),
     createdAt: v.number(),
+  }).index("by_userId", ["userId"]),
+
+  // ─── AI provider keys (users bring their own) ─────────────────────────────
+  // One row per (userId, provider), at most one of them active. The key is
+  // AES-GCM encrypted with AI_KEY_ENCRYPTION_SECRET; only `lastFour` is ever
+  // shown. See convex/aiKeys.ts.
+  aiKeys: defineTable({
+    userId: v.id("users"),
+    provider: aiProvider,
+    ciphertext: v.string(),
+    iv: v.string(),
+    lastFour: v.string(),
+    isActive: v.boolean(),
+    updatedAt: v.number(),
   }).index("by_userId", ["userId"]),
 
   // ─── Audit Log (AGENTS.md §6) ─────────────────────────────────────────────

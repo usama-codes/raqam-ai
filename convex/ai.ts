@@ -7,9 +7,9 @@
 // `ctx.db` directly — all reads/writes go through `ctx.runQuery` / `ctx.runMutation`
 // against the queries and mutations in `convex/assistant.ts`.
 
-import { action } from "./_generated/server";
+import { action, type ActionCtx } from "./_generated/server";
 import { v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { orchestrate } from "@/lib/ai/orchestrator";
 import {
   callGeminiWithFallback,
@@ -17,13 +17,57 @@ import {
   VISION_MODELS,
 } from "@/lib/ai/models";
 import {
+  base64ToBytes,
   transcribeAudioChain,
   transcribeWithAssemblyAI,
+  type TranscribeChainDeps,
 } from "@/lib/ai/transcription";
 import {
   synthesizeSpeechChain,
   synthesizeWithAzure,
 } from "@/lib/ai/tts";
+import { decryptKey, keyContext } from "@/lib/ai/key-crypto";
+import {
+  classifyProviderError,
+  type AiCredentials,
+  type AiKeyProblem,
+} from "@/lib/ai/providers";
+import {
+  askAboutImage,
+  transcribeWithProvider,
+} from "@/lib/ai/provider-client";
+
+/**
+ * The key this request runs on: the caller's active key, or null when they have
+ * none. The deployment's own Gemini key is used only for users without a key, and
+ * only when ALLOW_SHARED_AI_KEY is "true". It never covers for a user key that
+ * fails, so nobody's requests move to another account unnoticed.
+ */
+async function loadCredentials(ctx: ActionCtx): Promise<AiCredentials | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Not authenticated");
+
+  const stored = await ctx.runQuery(internal.aiKeys.getActive, {});
+  if (stored) {
+    try {
+      const apiKey = await decryptKey(
+        stored,
+        process.env.AI_KEY_ENCRYPTION_SECRET ?? "",
+        keyContext(identity.subject, stored.provider),
+      );
+      return { provider: stored.provider, apiKey };
+    } catch (err) {
+      // The secret was changed or removed. The user has to add the key again.
+      console.error("Could not decrypt a stored AI key:", err);
+      return null;
+    }
+  }
+
+  const shared = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  return shared && process.env.ALLOW_SHARED_AI_KEY === "true"
+    ? { provider: "gemini", apiKey: shared }
+    : null;
+}
 
 /**
  * The main AI pipeline action. Called from the client hook.
@@ -63,7 +107,8 @@ export const sendMessage = action({
       {},
     );
 
-    // 4. Run AI orchestrator
+    // 4. Run AI orchestrator on the user's own key
+    const credentials = await loadCredentials(ctx);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const apiRef = api as any;
     const result = await orchestrate(
@@ -74,6 +119,7 @@ export const sendMessage = action({
       },
       ctx,
       apiRef,
+      { credentials },
     );
 
     // 5. Save assistant response
@@ -97,44 +143,75 @@ export const sendMessage = action({
   },
 });
 
+/** Speech to text on the user's own key, for the providers that offer it. */
+function ownKeyTranscriber(
+  credentials: AiCredentials | null,
+  mimeType: string,
+): TranscribeChainDeps["transcribeOwnKey"] {
+  if (!credentials) return undefined;
+  const { provider } = credentials;
+  if (provider === "gemini") {
+    return {
+      provider,
+      run: async (audioBase64) => {
+        const res = await callGeminiWithFallback(
+          credentials.apiKey,
+          TRANSCRIBE_MODELS,
+          {
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `Transcribe the following audio recording to text. The speech is in Urdu or English (often mixed). Urdu speech MUST be written in Urdu script (Perso-Arabic, as in اردو). Never use Devanagari or Hindi script, even if the speech sounds like Hindi. English words may stay in English. Return ONLY the transcribed text, nothing else. If the audio is unclear or silent, return an empty string.`,
+                  },
+                  {
+                    inline_data: {
+                      mime_type: mimeType,
+                      data: audioBase64,
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        );
+        return res.text;
+      },
+    };
+  }
+  if (provider === "openai" || provider === "groq") {
+    return {
+      provider,
+      run: (audioBase64) =>
+        transcribeWithProvider(credentials, base64ToBytes(audioBase64), mimeType),
+    };
+  }
+  return undefined;
+}
+
 /**
  * Audio transcription — runs the provider fallback chain defined in
- * `lib/ai/transcription.ts`:  AssemblyAI (model "universal-2") → Gemini.
+ * `lib/ai/transcription.ts`:  AssemblyAI (model "universal-2") → the
+ * user's own key, when it is a Gemini, OpenAI or Groq key.
  * The browser's Web Speech API is the third fallback and lives client-side in
  * `hooks/useVoiceInput.ts`; it takes over when this returns `provider: null`.
  *
  * Returns `{ transcript, provider, error }`. `provider` is "assemblyai" |
- * "gemini" | null so the UI can show which engine produced the text.
+ * "gemini" | "openai" | "groq" | null so the UI can show which engine produced the text.
  */
 export const transcribeAudio = action({
   args: {
     audioBase64: v.string(),
     mimeType: v.string(),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
     const assemblyAiKey = process.env.ASSEMBLYAI_API_KEY;
-    const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-
-    if (!assemblyAiKey && !geminiKey) {
-      return {
-        transcript: "",
-        provider: null,
-        error:
-          "No transcription provider configured. Set ASSEMBLYAI_API_KEY (preferred) or GOOGLE_GENERATIVE_AI_API_KEY in the Convex environment.",
-      };
-    }
-
-    if (!assemblyAiKey) {
-      console.warn(
-        "[transcribeAudio] ASSEMBLYAI_API_KEY is not set in the Convex environment — " +
-          "falling back to Gemini only. Set it with:  npx convex env set ASSEMBLYAI_API_KEY <key>",
-      );
-    }
+    const credentials = await loadCredentials(ctx);
 
     // Gemini rejects codec-qualified MIME types (e.g. "audio/webm;codecs=opus")
     // and WebM entirely. The client normally sends "audio/wav"; strip any
     // parameters as a safety net.
-    const geminiMimeType = args.mimeType.split(";")[0].trim() || "audio/wav";
+    const mimeType = args.mimeType.split(";")[0].trim() || "audio/wav";
 
     const result = await transcribeAudioChain(
       { audioBase64: args.audioBase64, mimeType: args.mimeType },
@@ -145,32 +222,7 @@ export const transcribeAudio = action({
                 (r) => r.transcript,
               )
           : undefined,
-        transcribeGemini: geminiKey
-          ? async (audioBase64) => {
-              const res = await callGeminiWithFallback(
-                geminiKey,
-                TRANSCRIBE_MODELS,
-                {
-                  contents: [
-                    {
-                      parts: [
-                        {
-                          text: `Transcribe the following audio recording to text. The speech is in Urdu or English (often mixed). Urdu speech MUST be written in Urdu script (Perso-Arabic, as in اردو). Never use Devanagari or Hindi script, even if the speech sounds like Hindi. English words may stay in English. Return ONLY the transcribed text, nothing else. If the audio is unclear or silent, return an empty string.`,
-                        },
-                        {
-                          inline_data: {
-                            mime_type: geminiMimeType,
-                            data: audioBase64,
-                          },
-                        },
-                      ],
-                    },
-                  ],
-                },
-              );
-              return res.text.trim();
-            }
-          : undefined,
+        transcribeOwnKey: ownKeyTranscriber(credentials, mimeType),
         onProviderError: (provider, err) =>
           console.error(`Audio transcription — ${provider} failed:`, err),
       },
@@ -222,31 +274,7 @@ export const synthesizeSpeech = action({
   },
 });
 
-/**
- * Receipt OCR action — uses Gemini vision to extract fields from a receipt image.
- * Falls back through the VISION_MODELS chain if the primary model fails.
- */
-export const processReceipt = action({
-  args: {
-    imageBase64: v.string(),
-  },
-  handler: async (_ctx, args) => {
-    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    if (!apiKey) {
-      return {
-        error:
-          "GOOGLE_GENERATIVE_AI_API_KEY not set in Convex environment variables.",
-        extracted: null,
-      };
-    }
-
-    try {
-      const result = await callGeminiWithFallback(apiKey, VISION_MODELS, {
-        contents: [
-          {
-            parts: [
-              {
-                text: `Extract data from this receipt image. Return ONLY a JSON object (no markdown, no code fences) with these exact fields:
+const RECEIPT_PROMPT = `Extract data from this receipt image. Return ONLY a JSON object (no markdown, no code fences) with these exact fields:
 {
   "merchant": "store/merchant name",
   "amount": "total amount as a number string (e.g. 1500)",
@@ -254,18 +282,57 @@ export const processReceipt = action({
   "description": "brief description of items/purchase",
   "categorySuggestion": "suggested category: food, transport, shopping, utilities, entertainment, health, education, or other"
 }
-If a field cannot be determined, use an empty string. The amount should be the total/grand total. Do NOT include any text outside the JSON object.`,
-              },
-              {
-                inline_data: {
-                  mime_type: "image/jpeg",
-                  data: args.imageBase64,
-                },
-              },
-            ],
-          },
-        ],
-      });
+If a field cannot be determined, use an empty string. The amount should be the total/grand total. Do NOT include any text outside the JSON object.`;
+
+interface ReceiptResult {
+  error: AiKeyProblem | "failed" | "unreadable" | null;
+  extracted: {
+    merchant: string;
+    amount: string;
+    date: string;
+    description: string;
+    categorySuggestion: string;
+  } | null;
+}
+
+/**
+ * Receipt OCR action — reads the fields off a receipt image with a vision
+ * model on the user's own key. `error` is a code the dialog translates.
+ */
+export const processReceipt = action({
+  args: {
+    imageBase64: v.string(),
+  },
+  handler: async (ctx, args): Promise<ReceiptResult> => {
+    const failed = (error: AiKeyProblem | "failed" | "unreadable") => ({
+      error,
+      extracted: null,
+    });
+
+    try {
+      const credentials = await loadCredentials(ctx);
+      if (!credentials) return failed("no_key");
+
+      const text =
+        credentials.provider === "gemini"
+          ? (
+              await callGeminiWithFallback(credentials.apiKey, VISION_MODELS, {
+                contents: [
+                  {
+                    parts: [
+                      { text: RECEIPT_PROMPT },
+                      {
+                        inline_data: {
+                          mime_type: "image/jpeg",
+                          data: args.imageBase64,
+                        },
+                      },
+                    ],
+                  },
+                ],
+              })
+            ).text
+          : await askAboutImage(credentials, RECEIPT_PROMPT, args.imageBase64);
 
       // Try to parse the JSON from the response
       let extracted: {
@@ -277,17 +344,14 @@ If a field cannot be determined, use an empty string. The amount should be the t
       };
 
       try {
-        const cleaned = result.text
+        const cleaned = text
           .replace(/```json\s*/g, "")
           .replace(/```\s*/g, "")
           .trim();
         extracted = JSON.parse(cleaned);
       } catch {
-        console.warn("Failed to parse receipt OCR JSON:", result.text);
-        return {
-          error: "Could not parse receipt data. Please try a clearer image.",
-          extracted: null,
-        };
+        console.warn("Failed to parse receipt OCR JSON");
+        return failed("unreadable");
       }
 
       return {
@@ -302,13 +366,7 @@ If a field cannot be determined, use an empty string. The amount should be the t
       };
     } catch (err) {
       console.error("Receipt OCR error:", err);
-      return {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Failed to process receipt image",
-        extracted: null,
-      };
+      return failed(classifyProviderError(err) ?? "failed");
     }
   },
 });

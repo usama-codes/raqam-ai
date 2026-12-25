@@ -163,7 +163,7 @@ describe("transcribeAudioChain", () => {
     const res = await transcribeAudioChain(input, {
       ...silent,
       transcribeAssemblyAI: async () => "from assemblyai",
-      transcribeGemini: async () => "from gemini",
+      transcribeOwnKey: { provider: "gemini", run: async () => "from gemini" },
     });
     expect(res).toEqual({
       transcript: "from assemblyai",
@@ -176,7 +176,7 @@ describe("transcribeAudioChain", () => {
     const res = await transcribeAudioChain(input, {
       ...silent,
       transcribeAssemblyAI: async () => "   ",
-      transcribeGemini: async () => "gemini text",
+      transcribeOwnKey: { provider: "gemini", run: async () => "gemini text" },
     });
     expect(res.provider).toBe("gemini");
     expect(res.transcript).toBe("gemini text");
@@ -188,7 +188,7 @@ describe("transcribeAudioChain", () => {
       transcribeAssemblyAI: async () => {
         throw new Error("aai boom");
       },
-      transcribeGemini: async () => "recovered",
+      transcribeOwnKey: { provider: "gemini", run: async () => "recovered" },
     });
     expect(res).toEqual({
       transcript: "recovered",
@@ -203,8 +203,11 @@ describe("transcribeAudioChain", () => {
       transcribeAssemblyAI: async () => {
         throw new Error("aai down");
       },
-      transcribeGemini: async () => {
-        throw new Error("gemini down");
+      transcribeOwnKey: {
+        provider: "gemini",
+        run: async () => {
+          throw new Error("gemini down");
+        },
       },
     });
     expect(res.provider).toBeNull();
@@ -254,7 +257,7 @@ describe("Hindi script is never accepted", () => {
       { audioBase64: "AQID", mimeType: "audio/wav" },
       {
         transcribeAssemblyAI: async () => HINDI,
-        transcribeGemini: async () => URDU,
+        transcribeOwnKey: { provider: "gemini", run: async () => URDU },
         onProviderError: () => {},
       },
     );
@@ -266,7 +269,7 @@ describe("Hindi script is never accepted", () => {
       { audioBase64: "AQID", mimeType: "audio/wav" },
       {
         transcribeAssemblyAI: async () => HINDI,
-        transcribeGemini: async () => HINDI,
+        transcribeOwnKey: { provider: "gemini", run: async () => HINDI },
         onProviderError: () => {},
       },
     );

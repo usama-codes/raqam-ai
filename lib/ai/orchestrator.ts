@@ -2,21 +2,23 @@
 // Uses a triage agent with specialist handoffs, behind an input guardrail:
 //   Relevance Guardrail ⟶ Triage → Education Agent | Analyze Agent | Action Agent
 //
-// Gemini is driven through the SDK's built-in provider: a real `openai` client
-// pointed at Gemini's OpenAI-compatible endpoint, in chat-completions mode.
+// Each run uses the calling user's own provider key (lib/ai/provider-client.ts):
+// a real `openai` client pointed at that provider's chat-completions endpoint.
 // This module is only imported from `convex/ai.ts` ("use node"), so the SDK and
 // the `openai` package run in the Convex Node runtime with no shims.
 
-import OpenAI from "openai";
 import {
   Agent,
   InputGuardrailTripwireTriggered,
   Runner,
-  setDefaultOpenAIClient,
-  setOpenAIAPI,
   setTracingDisabled,
 } from "@openai/agents";
-import type { AgentInputItem, Model, RunContext } from "@openai/agents";
+import type {
+  AgentInputItem,
+  Model,
+  ModelSettings,
+  RunContext,
+} from "@openai/agents";
 import { buildBasePrompt } from "./prompts/base";
 import { LITERACY_PROMPT } from "./prompts/literacy";
 import { buildAnalysisPrompt } from "./prompts/analysis";
@@ -29,7 +31,12 @@ import {
   ActionExtraction,
   type ActionExtractionResult,
 } from "./action-schemas";
-import { GUARDRAIL_MODEL, PRIMARY_MODEL, TEXT_MODELS } from "./models";
+import { createAgentModels } from "./provider-client";
+import {
+  classifyProviderError,
+  type AiCredentials,
+  type AiKeyProblem,
+} from "./providers";
 import {
   buildGuardrailReply,
   createAgentClassifier,
@@ -39,22 +46,7 @@ import {
   type RelevanceClassifier,
 } from "./guardrail";
 
-// ─── Model provider configuration ───────────────────────────────────────────────
-
-/** Primary model from centralized config. Swap in lib/ai/models.ts. */
-const MODEL = PRIMARY_MODEL;
-
-/**
- * Models to run the agents on, in order. Each Gemini model has its own
- * free-tier quota (a few requests per minute), so when one is rate limited
- * the turn is retried on the next. The guardrail's model goes last because
- * it already spends that model's quota on every message.
- */
-const AGENT_MODELS: readonly string[] = [
-  MODEL,
-  ...TEXT_MODELS.filter((m) => m !== MODEL && m !== GUARDRAIL_MODEL),
-  ...(GUARDRAIL_MODEL !== MODEL ? [GUARDRAIL_MODEL] : []),
-];
+// ─── Model errors ───────────────────────────────────────────────────────────────
 
 /** Rate limits, overload and missing models are worth retrying elsewhere. */
 export function isRetryableModelError(err: unknown): boolean {
@@ -65,16 +57,6 @@ export function isRetryableModelError(err: unknown): boolean {
 }
 
 setTracingDisabled(true);
-setOpenAIAPI("chat_completions");
-setDefaultOpenAIClient(
-  new OpenAI({
-    // The client throws at construction without a key. orchestrate() reports a
-    // missing key explicitly, so a placeholder here keeps the module importable
-    // (offline unit tests inject their own model).
-    apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || "unset",
-    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-  }),
-);
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -103,13 +85,16 @@ export interface OrchestratorResult {
   /** Set when the input guardrail blocked the message before triage. */
   guardrail?: GuardrailBlock;
   error?: string;
+  /** Set when the failure is about the user's AI key and they can fix it. */
+  keyProblem?: AiKeyProblem;
 }
 
 /**
- * Injection points for tests. Production passes nothing: agents use the
- * Gemini-backed default provider with the models from lib/ai/models.ts.
+ * Production passes `credentials` (null when the user has no key). The other two
+ * are injection points for tests.
  */
 export interface OrchestratorDeps {
+  credentials?: AiCredentials | null;
   /** Model for triage + specialists (name or Model instance). */
   model?: string | Model;
   /** Replaces the agent-backed relevance classifier. */
@@ -138,6 +123,7 @@ interface AgentContext {
  */
 function buildAgents(
   model: string | Model,
+  modelSettings: ModelSettings,
   classify: RelevanceClassifier,
 ): Agent<AgentContext> {
   // ── Specialist agents ────────────────────────────────────────────────────
@@ -151,6 +137,7 @@ function buildAgents(
       return `${base}\n\n${LITERACY_PROMPT}`;
     },
     model,
+    modelSettings,
   });
 
   const analyzeAgent = new Agent<AgentContext>({
@@ -168,6 +155,7 @@ function buildAgents(
       return `${base}\n\nNote: Financial data is not available yet. Tell the user their data may not be loaded and suggest they add some transactions first.`;
     },
     model,
+    modelSettings,
   });
 
   const actionAgent = new Agent<AgentContext>({
@@ -182,6 +170,7 @@ function buildAgents(
       return `${base}\n\n${actionPrompt}`;
     },
     model,
+    modelSettings,
   });
 
   // ── Triage agent — routes to the appropriate specialist ──────────────────
@@ -228,6 +217,7 @@ Route to the correct agent based on the user's intent.`;
     // before triage runs (blocking — see lib/ai/guardrail.ts).
     inputGuardrails: [createRelevanceGuardrail(classify)],
     model,
+    modelSettings,
   });
 
   return triageAgent;
@@ -303,6 +293,32 @@ function agentNameToIntent(
   return "educate";
 }
 
+const KEY_PROBLEM_REPLIES: Record<AiKeyProblem, Record<"ur" | "en", string>> = {
+  no_key: {
+    ur: "معاون استعمال کرنے کے لیے پہلے اپنی AI کلید (API key) شامل کریں۔ یہ ترتیبات میں «AI کلید» کے حصے میں ہوگا۔",
+    en: "Add your own AI key to use the assistant. You can do that in Settings, under AI key.",
+  },
+  key_rejected: {
+    ur: "آپ کی AI کلید قبول نہیں ہوئی۔ ہو سکتا ہے وہ ختم یا بند ہو چکی ہو۔ ترتیبات میں نئی کلید شامل کریں۔",
+    en: "Your AI key was not accepted. It may have expired or been turned off. Add a new one in Settings.",
+  },
+  quota: {
+    ur: "آپ کی AI کلید کی حد پوری ہو گئی ہے۔ تھوڑی دیر بعد کوشش کریں، یا ترتیبات میں دوسری کلید چنیں۔",
+    en: "Your AI key has reached its limit. Try again in a little while, or switch to another key in Settings.",
+  },
+};
+
+function keyProblemReply(
+  problem: AiKeyProblem,
+  language: "ur" | "en",
+): OrchestratorResult {
+  return {
+    content: KEY_PROBLEM_REPLIES[problem][language],
+    intentType: "educate",
+    keyProblem: problem,
+  };
+}
+
 // ─── Main orchestrator ──────────────────────────────────────────────────────────
 
 /**
@@ -310,7 +326,7 @@ function agentNameToIntent(
  * Called from a Convex action with the action context and API reference.
  *
  * Flow:
- *   1. Configure Gemini via OpenAI-compatible endpoint
+ *   1. Build model clients for the user's provider and key
  *   2. Convert conversation history to SDK format
  *   3. Build financial context from Convex
  *   4. Create multi-agent system (triage → specialists)
@@ -326,13 +342,12 @@ export async function orchestrate(
   deps: OrchestratorDeps = {},
 ): Promise<OrchestratorResult> {
   try {
-    // 1. Gemini is configured at module load via setDefaultOpenAIClient(). Guard
-    //    against a missing key here so the failure is explicit. Injected test
-    //    models don't need it.
-    if (!deps.model && !process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      throw new Error(
-        "GOOGLE_GENERATIVE_AI_API_KEY not set. Set it in Convex deployment environment variables.",
-      );
+    // 1. Models that run on this user's key. Injected test models need no key.
+    const provider = deps.credentials
+      ? createAgentModels(deps.credentials)
+      : null;
+    if (!deps.model && !provider) {
+      return keyProblemReply("no_key", input.preferredLanguage);
     }
 
     // 2. Convert conversation history to the SDK's input format
@@ -353,14 +368,17 @@ export async function orchestrate(
       financialContext: financialContextStr,
     };
     const classify =
-      deps.classifier ?? createAgentClassifier(deps.model ?? GUARDRAIL_MODEL);
+      deps.classifier ??
+      createAgentClassifier(
+        deps.model ?? provider!.guardrail,
+        provider?.guardrailSettings,
+      );
 
-    // 5. Run the multi-agent pipeline. The Runner uses the default provider,
-    //    which is the Gemini-backed OpenAI client configured at module load.
-    //    A rate-limited model falls through to the next one (AGENT_MODELS).
+    // 5. Run the multi-agent pipeline. A rate-limited model falls
+    //    through to the provider's next one.
     const models: ReadonlyArray<string | Model> = deps.model
       ? [deps.model]
-      : AGENT_MODELS;
+      : provider!.agents;
     const runner = new Runner({ tracingDisabled: true });
     let result:
       | { lastAgent?: { name: string }; finalOutput?: string }
@@ -368,7 +386,7 @@ export async function orchestrate(
     for (let i = 0; i < models.length; i++) {
       try {
         result = await runner.run(
-          buildAgents(models[i], classify),
+          buildAgents(models[i], provider?.settings ?? {}, classify),
           [...history, { role: "user" as const, content: input.userMessage }],
           {
             context: agentContext,
@@ -381,7 +399,7 @@ export async function orchestrate(
         if (last || err instanceof InputGuardrailTripwireTriggered) throw err;
         if (!isRetryableModelError(err)) throw err;
         console.warn(
-          `[orchestrator] ${String(models[i])} unavailable, trying ${String(models[i + 1])}`,
+          `[orchestrator] model ${i + 1} of ${models.length} unavailable, trying the next`,
         );
       }
     }
@@ -427,6 +445,9 @@ export async function orchestrate(
         guardrail: { category, reason: info?.verdict?.reason ?? "" },
       };
     }
+
+    const keyProblem = deps.credentials ? classifyProviderError(err) : null;
+    if (keyProblem) return keyProblemReply(keyProblem, input.preferredLanguage);
 
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("AI orchestration error:", err);

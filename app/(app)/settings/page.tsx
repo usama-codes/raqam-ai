@@ -1,6 +1,7 @@
 "use client";
 
 import { useLanguage } from "@/components/LanguageProvider";
+import { AiKeySettings } from "@/components/ai-key/AiKeySettings";
 import { Volume2, Square } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useVoicePrefs } from "@/hooks/useVoicePrefs";
@@ -74,6 +75,8 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 items-start gap-[18px] px-6 pb-12 pt-7 sm:px-10 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         {/* ── Left column ── */}
         <div className="flex flex-col gap-[18px]">
+          <AiKeySettings />
+
           {/* Language & format */}
           <div className="flex flex-col gap-4 rounded-2xl border border-[#E7E2D6] bg-white p-6">
             <h2 className="text-[19px] font-bold">

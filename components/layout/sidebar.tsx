@@ -56,7 +56,7 @@ function NavItem({
       aria-current={active ? "page" : undefined}
       className={cn(
         // Logical padding — icons stay on the inline-start side in RTL/LTR
-        "relative flex items-center gap-3 rounded-[12px] ps-3 pe-3 py-2.5 leading-[1.7] outline-none transition-colors",
+        "relative flex items-center gap-3 rounded-[12px] ps-3 pe-3 py-2.5 short:py-1.5 leading-[1.7] outline-none transition-colors",
         "focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]",
         featured ? "min-h-12 text-[16px]" : "min-h-11 text-[15px]",
         active
@@ -103,8 +103,8 @@ function NavSection({
   pathname: string;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="px-3 pb-1.5 text-[12px] leading-[1.7] text-[#5F8C74]">
+    <div className="flex flex-col gap-1 short:gap-0.5">
+      <span className="px-3 pb-1.5 short:sr-only text-[12px] leading-[1.7] text-[#5F8C74]">
         {title}
       </span>
       {items.map((item) => (
@@ -167,7 +167,7 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col gap-7 overflow-y-auto bg-[#0B3B26] px-5 py-[26px] text-[#DCE7DF] lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col gap-7 overflow-hidden bg-[#0B3B26] px-5 py-[26px] short:gap-4 short:py-4 text-[#DCE7DF] lg:flex">
       {/* Brand — Nastaliq mark + رقم always visible (no hover gate) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2.5">
@@ -183,7 +183,7 @@ export function Sidebar() {
             </span>
           </div>
         </div>
-        <p className="mt-2 text-[13px] leading-[1.9] text-[#8FB49E]">
+        <p className="mt-2 short:hidden text-[13px] leading-[1.9] text-[#8FB49E]">
           {t("nav.tagline")}
         </p>
       </div>
@@ -193,7 +193,7 @@ export function Sidebar() {
         type="button"
         onClick={openPalette}
         aria-keyshortcuts="Control+K Meta+K"
-        className="-mt-2 flex min-h-11 items-center gap-2.5 rounded-[12px] border border-white/[0.12] bg-white/[0.05] px-3 text-[14px] text-[#B9CFC1] outline-none transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
+        className="-mt-2 short:mt-0 flex min-h-11 items-center gap-2.5 rounded-[12px] border border-white/[0.12] bg-white/[0.05] px-3 text-[14px] text-[#B9CFC1] outline-none transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
       >
         <Search className="h-[18px] w-[18px] shrink-0 text-[#8FB49E]" aria-hidden />
         <span className="flex-1 text-start">{t("keyboard.openPalette")}</span>
@@ -204,7 +204,9 @@ export function Sidebar() {
       </button>
 
       <nav
-        className="flex flex-1 flex-col gap-6 overflow-y-auto overflow-x-visible"
+        // On short windows the links scroll, without showing a scroll bar. The
+        // padding keeps focus rings from being cut off.
+        className="-mx-2 flex min-h-0 flex-1 flex-col gap-6 short:gap-2 overflow-y-auto overflow-x-hidden px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label={t("nav.sectionMain")}
       >
         <NavSection
@@ -218,7 +220,7 @@ export function Sidebar() {
           pathname={pathname}
         />
         {/* Tools: untitled group under a soft divider — keeps section labels ≤ 2 */}
-        <div className="flex flex-col gap-1 border-t border-white/[0.1] pt-4">
+        <div className="flex flex-col gap-1 border-t border-white/[0.1] pt-4 short:gap-0.5 short:pt-2">
           {toolsNav.map((item) => (
             <NavItem
               key={item.href}
@@ -230,7 +232,7 @@ export function Sidebar() {
       </nav>
 
       {/* User + sign-out — ≥44px hit targets */}
-      <div className="flex items-center justify-between gap-2 border-t border-white/[.12] pt-4">
+      <div className="flex items-center justify-between gap-2 border-t border-white/[.12] pt-4 short:pt-3">
         <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1E5B3E] text-[14px] text-[#DCE7DF]">
             {initials || "؟"}

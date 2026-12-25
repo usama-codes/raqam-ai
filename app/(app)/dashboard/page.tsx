@@ -19,6 +19,7 @@ import {
   TransactionFormDialog,
   type TransactionFormData,
 } from "@/components/transactions/TransactionFormDialog";
+import { AiKeyNotice } from "@/components/ai-key/AiKeyNotice";
 import { ProactiveAlerts } from "@/components/dashboard/ProactiveAlerts";
 import { HeroStat } from "@/components/dashboard/HeroStat";
 import { AskRaqam } from "@/components/dashboard/AskRaqam";
@@ -86,6 +87,8 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-[22px] px-4 pb-12 pt-5 sm:px-10 sm:pt-7">
+        <AiKeyNotice />
+
         {/* AI-first: the assistant is the front door to the dashboard */}
         <AskRaqam
           summary={summary}

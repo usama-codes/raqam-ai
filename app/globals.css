@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Laptop-height windows, where the sidebar has to tighten up to show every link. */
+@custom-variant short (@media (max-height: 820px));
 
 /* Cascade-able UI stack. @theme inline inlines this into .font-sans / .font-heading,
    so language overrides must rewrite --rq-font-ui (not --font-sans). */

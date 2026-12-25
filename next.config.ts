@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Hides the round "N" button Next.js shows in the corner during development.
+  devIndicators: false,
 };
 
 export default nextConfig;

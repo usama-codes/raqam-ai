@@ -100,9 +100,13 @@ export function ChatComposer({
       ? t("voice.byAssemblyai")
       : voiceProvider === "gemini"
         ? t("voice.byGemini")
-        : voiceProvider === "browser"
-          ? t("voice.byBrowser")
-          : null;
+        : voiceProvider === "openai"
+          ? t("voice.byOpenai")
+          : voiceProvider === "groq"
+            ? t("voice.byGroq")
+            : voiceProvider === "browser"
+              ? t("voice.byBrowser")
+              : null;
 
   const placeholderKey =
     ROTATING_PLACEHOLDERS[phIndex] ?? "assistant.placeholder";
