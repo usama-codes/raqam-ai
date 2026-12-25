@@ -18,7 +18,7 @@
 
 import { z } from "zod";
 import { Agent, Runner } from "@openai/agents";
-import type { InputGuardrail, Model } from "@openai/agents";
+import type { InputGuardrail, Model, ModelSettings } from "@openai/agents";
 
 // ─── Verdict schema ─────────────────────────────────────────────────────────────
 
@@ -244,15 +244,19 @@ export type RelevanceClassifier = (
 ) => Promise<GuardrailVerdictResult | null>;
 
 /**
- * Build a classifier backed by the Relevance Guardrail Agent. `model` is a
- * model name for the default (Gemini) provider, or a Model instance in tests.
+ * Build a classifier backed by the Relevance Guardrail Agent. Pass
+ * settings without a temperature for models that reject one: the guardrail fails
+ * open, so a rejected request would quietly switch it off.
  */
-export function createAgentClassifier(model: string | Model): RelevanceClassifier {
+export function createAgentClassifier(
+  model: string | Model,
+  modelSettings: ModelSettings = { temperature: 0 },
+): RelevanceClassifier {
   const guardrailAgent = new Agent({
     name: GUARDRAIL_AGENT_NAME,
     instructions: GUARDRAIL_INSTRUCTIONS,
     model,
-    modelSettings: { temperature: 0 },
+    modelSettings,
   });
 
   return async (latest, context) => {

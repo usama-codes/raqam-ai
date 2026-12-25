@@ -88,10 +88,14 @@ export async function callGeminiWithFallback(
   for (const model of models) {
     try {
       const response = await fetch(
-        `${GEMINI_BASE_URL}/${model}:generateContent?key=${apiKey}`,
+        `${GEMINI_BASE_URL}/${model}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            // In a header, not the URL, so it stays out of logs and errors.
+            "x-goog-api-key": apiKey,
+          },
           body: JSON.stringify(request),
         },
       );

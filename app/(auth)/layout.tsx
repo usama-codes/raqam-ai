@@ -6,7 +6,7 @@ export default function AuthLayout({
   return (
     <div
       dir="ltr"
-      className="flex min-h-screen items-center justify-center bg-[#F7F4EC]"
+      className="flex min-h-screen items-center justify-center bg-[#F7F4EC] py-8"
     >
       {children}
     </div>

@@ -56,6 +56,7 @@ describe.skipIf(!KEY)("AI intent router — live", () => {
           },
           fakeCtx,
           {},
+          { credentials: { provider: "gemini", apiKey: KEY! } },
         );
         results.push({ text: s.text, got: r.intentType, want: s.expect });
       }

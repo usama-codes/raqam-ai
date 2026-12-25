@@ -7,6 +7,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { api } from "@/convex/_generated/api";
 import { useLanguage } from "@/components/LanguageProvider";
 import { StatefulButton } from "@/components/ui/stateful-button";
+import { AiKeyFields } from "@/components/ai-key/AiKeyFields";
+import { useAiKeyForm } from "@/hooks/useAiKeys";
 import { StepHeader } from "@/components/onboarding/StepHeader";
 import type { TranslationKey } from "@/lib/i18n/ur";
 
@@ -14,12 +16,13 @@ const inputCls =
   "h-12 w-full rounded-[12px] border border-[#DCD6C8] bg-[#FBF9F4] px-3.5 font-[var(--font-manrope)] text-[16px] font-semibold text-[#14231B] placeholder:font-normal placeholder:text-[#9BA79F] focus-visible:border-[#0F5132] focus-visible:ring-2 focus-visible:ring-[#0F5132]/20 focus-visible:outline-none";
 
 const BUDGET_SLUGS = ["food", "transportation", "utilities"] as const;
-const TOTAL_STEPS = 3;
+const TOTAL_STEPS = 4;
 
 const STEP_PROGRESS_KEYS: TranslationKey[] = [
   "onboarding.step.1",
   "onboarding.step.2",
   "onboarding.step.3",
+  "onboarding.step.4",
 ];
 
 function firstOfMonth(): number {
@@ -153,6 +156,15 @@ export default function OnboardingPage() {
     }
   }, [limits, currentBudget, createBudget, upsertBudgetCategory, catId, t]);
 
+  // An empty field means "later": the assistant asks for a key when it is needed.
+  const keyForm = useAiKeyForm();
+  const submitKey = async () => {
+    setError(null);
+    if (keyForm.apiKey.trim() && !(await keyForm.submit())) {
+      throw new Error("onboarding key failed");
+    }
+  };
+
   const slideX = reduceMotion ? 0 : rtl ? 28 : -28;
 
   if (user === undefined) {
@@ -254,6 +266,15 @@ export default function OnboardingPage() {
 
               {step === 2 && (
                 <StepShell
+                  title={t("onboarding.key.title")}
+                  desc={t("onboarding.key.desc")}
+                >
+                  <AiKeyFields form={keyForm} />
+                </StepShell>
+              )}
+
+              {step === 3 && (
+                <StepShell
                   title={t("onboarding.s3.title")}
                   desc={t("onboarding.s3.desc")}
                 >
@@ -337,6 +358,19 @@ export default function OnboardingPage() {
             </StatefulButton>
           )}
           {step === 2 && (
+            <StatefulButton
+              onClick={submitKey}
+              loadingLabel={t("aiKey.saving")}
+              successLabel={t("onboarding.nextDone")}
+              onSuccessSettle={() => setStep(3)}
+              className="min-w-[8.5rem] px-6 text-[15px]"
+            >
+              {keyForm.apiKey.trim()
+                ? t("aiKey.save")
+                : t("onboarding.key.skip")}
+            </StatefulButton>
+          )}
+          {step === 3 && (
             <StatefulButton
               onClick={finishToAssistant}
               loadingLabel={t("onboarding.finishLoading")}

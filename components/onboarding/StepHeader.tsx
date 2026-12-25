@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const STEP_NUMBERS = ["۱", "۲", "۳"] as const;
+const STEP_NUMBERS = ["۱", "۲", "۳", "۴"] as const;
 
 export interface StepHeaderProps {
   /** 0-based current step */
@@ -41,7 +41,7 @@ export function StepHeader({
                 <span
                   aria-hidden
                   className={cn(
-                    "mx-1.5 h-0.5 w-8 rounded-full sm:w-10",
+                    "mx-1.5 h-0.5 w-5 rounded-full sm:w-10",
                     i <= step ? "bg-[#0F5132]" : "bg-[#DCD6C8]",
                   )}
                 />

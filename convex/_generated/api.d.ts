@@ -9,6 +9,8 @@
  */
 
 import type * as ai from "../ai.js";
+import type * as aiKeys from "../aiKeys.js";
+import type * as aiKeysNode from "../aiKeysNode.js";
 import type * as assistant from "../assistant.js";
 import type * as auditLog from "../auditLog.js";
 import type * as auth from "../auth.js";
@@ -35,6 +37,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
+  aiKeys: typeof aiKeys;
+  aiKeysNode: typeof aiKeysNode;
   assistant: typeof assistant;
   auditLog: typeof auditLog;
   auth: typeof auth;

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, MessageSquare, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { cn } from "@/lib/utils";
 import type { Conversation } from "@/hooks/useAssistant";
@@ -63,7 +63,7 @@ export function ChatHistoryPanel({
   onDelete,
   disabled,
 }: ChatHistoryPanelProps) {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
   const groups = React.useMemo(
@@ -71,8 +71,7 @@ export function ChatHistoryPanel({
     [conversations],
   );
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const handleDelete = async (id: string) => {
     setDeletingId(id);
     try {
       await onDelete(id);
@@ -92,25 +91,21 @@ export function ChatHistoryPanel({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header + New Chat button */}
-      <div className="flex flex-col gap-3 px-4 pb-3 pt-4">
-        <span className="text-[13px] font-medium text-[#6B7A70]">
-          {t("assistant.chatHistory")}
-        </span>
+      <div className="px-3 pb-2 pt-3">
         <button
+          type="button"
           onClick={onNewChat}
           disabled={disabled}
-          className="flex items-center justify-center gap-2 rounded-[10px] border border-[#E7E2D6] bg-[#F7F4EC] px-3.5 py-[11px] text-[14px] text-[#0F5132] transition-colors hover:bg-[#EDEAE0] disabled:opacity-50"
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-[10px] bg-[#0F5132] px-3.5 text-[14px] font-medium text-white transition-colors hover:bg-[#14231B] disabled:opacity-50"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 shrink-0" aria-hidden />
           {t("assistant.newChat")}
         </button>
       </div>
 
-      {/* Conversation list */}
-      <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:#DCD6C8_transparent]">
         {!hasAny && (
-          <p className="px-3 py-8 text-center text-[13px] text-[#8A9690]">
+          <p className="px-3 py-8 text-center text-[13px] text-[#6B7A70]">
             {t("assistant.noChats")}
           </p>
         )}
@@ -120,55 +115,64 @@ export function ChatHistoryPanel({
           if (items.length === 0) return null;
 
           return (
-            <div key={group} className="flex flex-col gap-0.5">
-              <span className="px-3 py-2 text-[12px] font-medium text-[#8A9690]">
+            <section key={group} className="pt-3">
+              <h3 className="px-3 pb-1 text-[12px] font-medium text-[#6B7A70]">
                 {sectionLabels[group]}
-              </span>
-              {items.map((conv) => {
-                const isActive = conv.id === currentConversationId;
-                const isDeleting = conv.id === deletingId;
+              </h3>
+              <ul className="flex flex-col gap-0.5">
+                {items.map((conv) => {
+                  const isActive = conv.id === currentConversationId;
+                  const isDeleting = conv.id === deletingId;
+                  const title = conv.title || t("assistant.untitled");
 
-                return (
-                  <button
-                    key={conv.id}
-                    onClick={() => onSwitch(conv.id)}
-                    disabled={disabled || isDeleting}
-                    className={cn(
-                      "group flex items-center gap-2.5 rounded-[10px] px-3 py-[10px] text-[14px] transition-colors",
-                      isActive
-                        ? "bg-[#E6EFE9] text-[#0F5132] font-medium"
-                        : "text-[#4C5A52] hover:bg-[#F1EEE4]",
-                    )}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-50" />
-                    <span className="min-w-0 flex-1 truncate text-start">
-                      {conv.title || t("assistant.untitled")}
-                    </span>
-                    <span
-                      onClick={(e) => handleDelete(e, conv.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          handleDelete(
-                            e as unknown as React.MouseEvent,
-                            conv.id,
-                          );
-                        }
-                      }}
+                  return (
+                    <li
+                      key={conv.id}
                       className={cn(
-                        "grid h-6 w-6 shrink-0 place-items-center rounded-md transition-all",
-                        "opacity-0 group-hover:opacity-100 hover:!bg-[#F6E6E4] hover:!text-[#B3261E]",
-                        isDeleting && "animate-pulse opacity-100",
+                        "group flex items-center rounded-[10px] transition-colors",
+                        isActive
+                          ? "bg-[#E6EFE9] font-medium text-[#0F5132]"
+                          : "text-[#4C5A52] hover:bg-[#F7F4EC]",
+                        isDeleting && "animate-pulse",
                       )}
-                      title={t("assistant.deleteChat")}
                     >
-                      <Trash2 className="h-3 w-3" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <button
+                        type="button"
+                        onClick={() => onSwitch(conv.id)}
+                        disabled={disabled || isDeleting}
+                        aria-current={isActive ? "true" : undefined}
+                        title={title}
+                        className="min-h-11 min-w-0 flex-1 rounded-[10px] ps-3 text-[14px] leading-[2.2]"
+                      >
+                        {/* Each title reads in its own direction, but they all
+                            line up on the page's starting side. English titles
+                            need a Latin font: Nastaliq has hardly any space. */}
+                        <span
+                          dir="auto"
+                          className={cn(
+                            "block truncate",
+                            dir === "rtl" ? "text-right" : "text-left",
+                            !/[\u0600-\u06FF]/.test(title) && "font-manrope",
+                          )}
+                        >
+                          {title}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(conv.id)}
+                        disabled={disabled || isDeleting}
+                        aria-label={`${t("assistant.deleteChat")}: ${title}`}
+                        title={t("assistant.deleteChat")}
+                        className="grid h-11 w-10 shrink-0 place-items-center rounded-[10px] text-[#6B7A70] opacity-0 transition-opacity hover:text-[#B3261E] focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           );
         })}
       </div>

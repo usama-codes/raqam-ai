@@ -1,7 +1,7 @@
 "use client";
 
 // components/receipt/ReceiptUploadDialog.tsx — Receipt image upload + OCR preview
-// Uses Gemini vision to extract fields, then shows an editable form before sending.
+// Uses a vision model on the user's AI key to extract fields, then shows an editable form before sending.
 
 import * as React from "react";
 import { useAction } from "convex/react";
@@ -14,6 +14,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/components/LanguageProvider";
+import type { AiKeyProblem } from "@/lib/ai/providers";
 import { Camera, Loader2, X } from "lucide-react";
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
@@ -110,7 +111,15 @@ export function ReceiptUploadDialog({
       const result = await processReceiptAction({ imageBase64: base64 });
 
       if (result?.error) {
-        setError(result.error);
+        setError(
+          t(
+            result.error === "failed"
+              ? "receipt.processingError"
+              : result.error === "unreadable"
+                ? "receipt.unreadable"
+                : `aiKey.problem.${result.error as AiKeyProblem}`,
+          ),
+        );
         return;
       }
 
@@ -124,10 +133,8 @@ export function ReceiptUploadDialog({
       } else {
         setError(t("receipt.noDataExtracted"));
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : t("receipt.processingError"),
-      );
+    } catch {
+      setError(t("receipt.processingError"));
     } finally {
       setProcessing(false);
       // Reset file input so the same file can be re-selected

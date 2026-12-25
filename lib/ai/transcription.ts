@@ -3,7 +3,7 @@
 // Priority order (product decision, 2026-08-30):
 //   1. AssemblyAI  — primary. Model "universal-2": the cheapest AssemblyAI tier
 //                    and the only AssemblyAI model that supports Urdu.
-//   2. Gemini      — fallback, via lib/ai/models.ts `callGeminiWithFallback`.
+//   2. The user's own AI key — fallback, when it is a Gemini, OpenAI or Groq key.
 //   3. Web Speech  — tertiary, in the browser (see hooks/useVoiceInput.ts). Kicks
 //                    in when this module returns `provider: null`.
 //
@@ -25,7 +25,12 @@ export const ASSEMBLYAI_SPEECH_MODEL = "universal-2";
 export const ASSEMBLYAI_EXPECTED_LANGUAGES = ["ur", "en"] as const;
 export const ASSEMBLYAI_FALLBACK_LANGUAGE = "ur";
 
-export type TranscriptProvider = "assemblyai" | "gemini" | "browser";
+export type TranscriptProvider = 
+  | "assemblyai"
+  | "gemini"
+  | "openai"
+  | "groq"
+  | "browser";
 
 /** True when the text contains Devanagari (Hindi script) letters. */
 export function containsDevanagari(text: string): boolean {
@@ -199,8 +204,11 @@ export async function transcribeWithAssemblyAI(
 export interface TranscribeChainDeps {
   /** Transcribe raw bytes via AssemblyAI. Omit when no API key is configured. */
   transcribeAssemblyAI?: (audio: Uint8Array) => Promise<string>;
-  /** Transcribe base64 audio via Gemini. Omit when no API key is configured. */
-  transcribeGemini?: (audioBase64: string, mimeType: string) => Promise<string>;
+  /** Transcribe base64 audio on the user's own key. Omit when it cannot. */
+  transcribeOwnKey?: {
+    provider: "gemini" | "openai" | "groq";
+    run: (audioBase64: string, mimeType: string) => Promise<string>;
+  };
   /** Optional logger for provider failures (defaults to console.warn). */
   onProviderError?: (provider: TranscriptProvider, err: unknown) => void;
 }
@@ -215,7 +223,7 @@ function errMsg(err: unknown): string {
 }
 
 /**
- * Run the AssemblyAI → Gemini chain. The first provider to return a non-empty
+ * Run the AssemblyAI → own key chain. The first provider to return a non-empty
  * transcript wins. A transcript in Devanagari (Hindi script) is never
  * accepted: it counts as a failure and the next provider is tried. When both are unavailable / empty / failing, returns
  * `provider: null` so the caller can fall back to the browser Web Speech API.
@@ -255,21 +263,22 @@ export async function transcribeAudioChain(
     }
   }
 
-  // 2. Gemini (fallback)
-  if (deps.transcribeGemini) {
+  // 2. The user's own key (fallback)
+  if (deps.transcribeOwnKey) {
+    const { provider, run } = deps.transcribeOwnKey;
     try {
-      const text = (
-        await deps.transcribeGemini(input.audioBase64, input.mimeType)
-      ).trim();
+      const text = (await run(input.audioBase64, input.mimeType)).trim();
       if (text && !containsDevanagari(text)) {
-        return { transcript: text, provider: "gemini", error: null };
+        return { transcript: text, provider, error: null };
       }
       errors.push(
-        text ? "gemini: Hindi-script transcript rejected" : "gemini: empty transcript",
+        text
+          ? `${provider}: Hindi-script transcript rejected`
+          : `${provider}: empty transcript`,
       );
     } catch (err) {
-      log("gemini", err);
-      errors.push(`gemini: ${errMsg(err)}`);
+      log(provider, err);
+      errors.push(`${provider}: ${errMsg(err)}`);
     }
   }
 

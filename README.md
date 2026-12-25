@@ -33,7 +33,8 @@ education, analysis, recommendations, and confirmed actions.
 - [Convex](https://www.convex.dev) for the database, realtime queries, and
   server actions
 - [Clerk](https://clerk.com) for authentication
-- OpenAI Agents SDK with Google Gemini as the model provider
+- OpenAI Agents SDK, running on each user's own key for Google Gemini, OpenAI,
+  Anthropic Claude, Groq or OpenRouter
 - Tailwind CSS and shadcn/ui
 - Vitest for unit and integration tests
 
@@ -43,7 +44,7 @@ education, analysis, recommendations, and confirmed actions.
 - npm
 - A Convex deployment
 - A Clerk application
-- Google Gemini API access
+- An AI provider key to add in the app (Google Gemini has a free plan)
 
 Optional integrations provide OCR, transcription, Azure neural speech,
 notification email, and notification SMS.
@@ -127,8 +128,8 @@ functions and data:
 
 1. Create production Clerk and Convex deployments.
 2. Deploy backend functions with `npx convex deploy`.
-3. Configure Convex server secrets, including the Gemini key and any optional
-   integration keys.
+3. Configure Convex server secrets, including `AI_KEY_ENCRYPTION_SECRET` and any
+   optional integration keys.
 4. Configure Vercel with the public Convex URL and Clerk variables.
 5. Deploy the application with `vercel --prod` or through the connected Git
    repository.
@@ -138,6 +139,8 @@ functions and data:
 
 - Keep Clerk secret, AI provider, speech, OCR, SMTP, and AWS credentials
   server-side.
+- Users' AI keys are checked with the provider, stored encrypted (AES-256-GCM) and
+  never sent back to the browser.
 - AI actions that change financial data pass through a confirmation gate.
 - User data is scoped through Convex authentication checks.
 - Financial mutations are recorded in the audit log.

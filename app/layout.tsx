@@ -69,8 +69,14 @@ const clerkAppearance = {
     colorDanger: "#B3261E",
     colorSuccess: "#22B07D",
     borderRadius: "10px",
-    // Tracks html[lang="ur"] token override in globals.css (Nastaliq in Urdu).
-    fontFamily: "var(--font-sans)",
+    // Clerk's forms are in English. In the Nastaliq UI font the spaces between
+    // English words almost disappear ("Enteryourusername").
+    fontFamily: "var(--font-manrope), system-ui, sans-serif",
+  },
+  options: {
+    // Hides the "Development mode" banner shown while the app uses Clerk test
+    // keys. It has no effect with production keys.
+    unsafe_disableDevelopmentModeWarnings: true,
   },
 } as const;
 

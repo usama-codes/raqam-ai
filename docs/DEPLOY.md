@@ -21,15 +21,18 @@ Set the server-side env vars **on the production deployment** (Convex Dashboard 
 your prod deployment → Settings → Environment Variables, or `--prod` on the CLI):
 
 ```
-npx convex env set GOOGLE_GENERATIVE_AI_API_KEY <key> --prod
+npx convex env set AI_KEY_ENCRYPTION_SECRET "$(openssl rand -base64 32)" --prod
 npx convex env set ASSEMBLYAI_API_KEY           <key> --prod
 npx convex env set CLERK_ISSUER                 <clerk-issuer-url> --prod
 ```
 
-- `GOOGLE_GENERATIVE_AI_API_KEY` — AI pipeline + receipt OCR + Gemini transcription
-  fallback. **Without it the assistant returns the localized "kuch masla" message.**
+- `AI_KEY_ENCRYPTION_SECRET` — encrypts the AI keys users add in Settings. **Without
+  it nobody can save a key.** Set it once: changing it makes every stored key
+  unreadable.
+- `ALLOW_SHARED_AI_KEY=true` with `GOOGLE_GENERATIVE_AI_API_KEY` — optional. Lets
+  users without a key run on yours, for example for a demo. Off by default.
 - `ASSEMBLYAI_API_KEY` — primary voice transcription. Optional (falls back to
-  Gemini, then Web Speech).
+  the user's own key, then Web Speech).
 - `CLERK_ISSUER` — the **production** Clerk instance's Frontend API / issuer URL
   (`convex/auth.config.ts` falls back to a hardcoded dev value if unset — always
   set it in prod). The prod Clerk instance also needs a JWT template named
@@ -148,7 +151,7 @@ Run these on the **deployed** URL, signed in as the demo account:
 5. Assistant — ask "is mahine kitna kharch hua?" → grounded Urdu answer;
    "500 ka petrol add karo" → ConfirmationCard → confirm → appears in
    Transactions.
-6. New account — sign up fresh → `/onboarding` 3 steps → dashboard empty state.
+6. New account — sign up fresh → `/onboarding` 4 steps → dashboard empty state.
 
 ## 6. Redeploys
 

@@ -42,10 +42,12 @@ describe.skipIf(!KEY)("relevance guardrail — live", () => {
       const { createAgentClassifier, isBlockingVerdict } = await import(
         "@/lib/ai/guardrail"
       );
-      // Importing the orchestrator configures the Gemini-backed default client.
-      await import("@/lib/ai/orchestrator");
-      const { GUARDRAIL_MODEL } = await import("@/lib/ai/models");
-      const classify = createAgentClassifier(GUARDRAIL_MODEL);
+      const { createAgentModels } = await import("@/lib/ai/provider-client");
+      const { guardrail, guardrailSettings } = createAgentModels({
+        provider: "gemini",
+        apiKey: KEY!,
+      });
+      const classify = createAgentClassifier(guardrail, guardrailSettings);
 
       const blocked = async (text: string) => {
         const v = await classify(text, []);
