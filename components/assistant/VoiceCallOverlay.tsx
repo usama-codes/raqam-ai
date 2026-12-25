@@ -228,6 +228,12 @@ export function VoiceCallOverlay({
                     </button>
                   </div>
                 </div>
+              ) : live && call.speechFailure && lastAssistant && !call.interimText ? (
+                // The reply was not heard, so keep it on screen to read.
+                <>
+                  <Caption text={lastAssistant.text} />
+                  <Caption text={t(call.speechFailure.messageKey)} muted />
+                </>
               ) : live ? (
                 <Caption text={call.interimText || lastUser?.text || ""} muted />
               ) : (

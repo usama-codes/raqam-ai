@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { MarkdownMessage } from "@/components/assistant/MarkdownMessage";
 import { AssistantAvatar } from "@/components/assistant/AssistantAvatar";
 import { SpeakButton } from "@/components/assistant/SpeakButton";
-import type { SpeechStatus } from "@/hooks/useTextToSpeech";
+import type { SpeechFailure, SpeechStatus } from "@/hooks/useTextToSpeech";
 import { cn, isLatinScript } from "@/lib/utils";
 import type { TranslationKey } from "@/lib/i18n/ur";
 import type { ChatMessage as ChatMessageType } from "@/hooks/useAssistant";
@@ -27,7 +27,11 @@ export function ChatMessage({
 }: {
   message: ChatMessageType;
   /** Read-aloud control for assistant replies. */
-  speech?: { status: SpeechStatus; onToggle: () => void };
+  speech?: {
+    status: SpeechStatus;
+    failure: SpeechFailure | null;
+    onToggle: () => void;
+  };
 }) {
   const { t } = useLanguage();
   const latin = isLatinScript(message.content);
@@ -96,6 +100,7 @@ export function ChatMessage({
         {speech ? (
           <SpeakButton
             status={speech.status}
+            failure={speech.failure}
             onToggle={speech.onToggle}
             className="-ms-1 self-start"
           />

@@ -20,7 +20,8 @@ export const en = {
   "nav.sectionMoney": "Money",
   "nav.sectionMore": "More",
   "nav.signOut": "Sign out",
-  "nav.tagline": "Financial assistant for Urdu speakers",
+  "nav.expand": "Open menu",
+  "nav.collapse": "Close menu",
   "nav.userFallback": "User",
 
   // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -650,6 +651,10 @@ export const en = {
   "tts.listen": "Listen",
   "tts.stop": "Stop",
   "tts.loading": "Preparing voice…",
+  "tts.failed": "The voice could not be played. Please try again later.",
+  "tts.needsGemini": "Listening needs a Google Gemini key. You can add one in Settings.",
+  "tts.quota": "Your Gemini key has reached its voice limit. Please try again later.",
+  "tts.keyRejected": "Google rejected your Gemini key. Check it in Settings.",
   "tts.autoSpeakOn": "Read replies aloud: on",
   "tts.autoSpeakOff": "Read replies aloud: off",
   "tts.autoSpeakHint": "Read every new reply aloud automatically",

@@ -3,23 +3,26 @@
 import { Square, Volume2 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { cn } from "@/lib/utils";
-import type { SpeechStatus } from "@/hooks/useTextToSpeech";
+import type { SpeechFailure, SpeechStatus } from "@/hooks/useTextToSpeech";
 
 /** "Listen" control under an assistant reply. */
 export function SpeakButton({
   status,
+  failure,
   onToggle,
   className,
 }: {
   /** Status of THIS message's playback (idle if another message is playing). */
   status: SpeechStatus;
+  /** The last attempt to play this message made no sound. */
+  failure?: SpeechFailure | null;
   onToggle: () => void;
   className?: string;
 }) {
   const { t } = useLanguage();
   const active = status !== "idle";
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={onToggle}
@@ -30,7 +33,6 @@ export function SpeakButton({
         active
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-accent hover:text-primary",
-        className,
       )}
     >
       {status === "loading" ? (
@@ -59,5 +61,14 @@ export function SpeakButton({
         </span>
       ) : null}
     </button>
+  );
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2", className)}>
+      {button}
+      <span role="status" className="text-[12.5px] text-[#8A4B2A]">
+        {failure ? t(failure.messageKey) : null}
+      </span>
+    </div>
   );
 }

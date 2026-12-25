@@ -25,6 +25,7 @@ import {
 import {
   synthesizeSpeechChain,
   synthesizeWithAzure,
+  synthesizeWithGemini,
 } from "@/lib/ai/tts";
 import { decryptKey, keyContext } from "@/lib/ai/key-crypto";
 import {
@@ -254,6 +255,7 @@ export const synthesizeSpeech = action({
 
     const apiKey = process.env.AZURE_SPEECH_KEY;
     const region = process.env.AZURE_SPEECH_REGION;
+    const credentials = await loadCredentials(ctx);
 
     return await synthesizeSpeechChain(
       {
@@ -266,6 +268,16 @@ export const synthesizeSpeech = action({
         synthesizeAzure:
           apiKey && region
             ? (ssml) => synthesizeWithAzure({ apiKey, region, ssml })
+            : undefined,
+        synthesizeGemini:
+          credentials?.provider === "gemini"
+            ? (text, language, gender) =>
+                synthesizeWithGemini({
+                  apiKey: credentials.apiKey,
+                  text,
+                  language,
+                  gender,
+                })
             : undefined,
         onProviderError: (provider, err) =>
           console.error(`Speech synthesis — ${provider} failed:`, err),

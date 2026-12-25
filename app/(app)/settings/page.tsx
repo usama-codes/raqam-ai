@@ -230,13 +230,13 @@ export default function SettingsPage() {
 
             <button
               type="button"
-              onClick={() =>
-                previewing
-                  ? tts.stop()
-                  : void tts.speak(t("settings.voicePreviewText"), {
-                      preferredLanguage: language,
-                    })
-              }
+              onClick={() => {
+                if (previewing) return tts.stop();
+                tts.unlock();
+                void tts.speak(t("settings.voicePreviewText"), {
+                  preferredLanguage: language,
+                });
+              }}
               className="inline-flex min-h-11 w-fit items-center gap-2 rounded-[10px] border border-[#CBD9CF] bg-[#F4F8F5] px-4 text-[14px] text-[#0F5132] transition-colors hover:bg-[#E6EFE9]"
             >
               {previewing ? (
@@ -246,6 +246,9 @@ export default function SettingsPage() {
               )}
               {previewing ? t("tts.stop") : t("settings.voicePreview")}
             </button>
+            <p role="status" className="text-[13px] text-[#8A4B2A] empty:hidden">
+              {tts.failed ? t(tts.failed.messageKey) : null}
+            </p>
           </div>
 
           {/* AI permissions */}
