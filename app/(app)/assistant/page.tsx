@@ -136,7 +136,10 @@ function AssistantPageInner() {
 
   const toggleSpeak = (id: string, content: string) => {
     if (tts.activeId === id) tts.stop();
-    else void tts.speak(content, { id, preferredLanguage: language });
+    else {
+      tts.unlock(); // inside the tap: iPhones block audio that starts later
+      void tts.speak(content, { id, preferredLanguage: language });
+    }
   };
 
   const openCall = () => {
@@ -154,10 +157,16 @@ function AssistantPageInner() {
   }, [messages.length, sending, pendingActions.length]);
 
   // ── Send ──
+  /** Lets the reply be read aloud later without another tap. */
+  const prepareAutoSpeak = () => {
+    if (prefs.autoSpeak && tts.status === "idle") tts.unlock();
+  };
+
   const handleSend = async () => {
     const text = input.trim();
     if (!text || sending) return;
     const mode = voiceProvider ? "voice" : "text";
+    prepareAutoSpeak();
     setInput("");
     setVoiceProvider(null);
     awaitingReplySince.current = Date.now();
@@ -166,6 +175,7 @@ function AssistantPageInner() {
 
   const handleSuggestion = (text: string) => {
     if (sending) return;
+    prepareAutoSpeak();
     awaitingReplySince.current = Date.now();
     sendMessage(text, "text");
   };
@@ -359,6 +369,7 @@ function AssistantPageInner() {
                     !msg.id.startsWith("optimistic-")
                       ? {
                           status: tts.activeId === msg.id ? tts.status : "idle",
+                          failure: tts.failed?.id === msg.id ? tts.failed : null,
                           onToggle: () => toggleSpeak(msg.id, msg.content),
                         }
                       : undefined

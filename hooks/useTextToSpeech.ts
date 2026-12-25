@@ -3,7 +3,8 @@
 // hooks/useTextToSpeech.ts — Speak assistant replies aloud.
 //
 // Fallback chain (see lib/ai/tts.ts):
-//   1. Azure neural voices via the `ai.synthesizeSpeech` Convex action (MP3)
+//   1. Azure neural voices, or the user's own Gemini key, via the
+//      `ai.synthesizeSpeech` Convex action
 //   2. The browser's speechSynthesis, when the server returns provider: null
 //
 // One reusable <audio> element is "unlocked" on the first user gesture
@@ -20,7 +21,9 @@ import {
   detectSpeechLanguage,
   prepareTextForSpeech,
   speechWatchdogMs,
+  type SynthesisResult,
   type SpeechLanguage,
+  type SpeechProblem,
   type TtsProvider,
 } from "@/lib/ai/tts";
 import { useVoicePrefs } from "@/hooks/useVoicePrefs";
@@ -35,11 +38,30 @@ export interface SpeakOptions {
   preferredLanguage?: SpeechLanguage;
 }
 
+export interface SpeechFailure {
+  id: string | null;
+  /** Translation key saying what went wrong. */
+  messageKey: "tts.failed" | "tts.needsGemini" | "tts.quota" | "tts.keyRejected";
+}
+
+const PROBLEM_MESSAGE: Record<SpeechProblem, SpeechFailure["messageKey"]> = {
+  needs_gemini: "tts.needsGemini",
+  quota: "tts.quota",
+  key_rejected: "tts.keyRejected",
+};
+
+type SpokenProvider = Exclude<TtsProvider, "browser">;
+
 export interface UseTextToSpeechReturn {
   status: SpeechStatus;
   /** The `id` passed to the current speak() call, if any. */
   activeId: string | null;
   provider: TtsProvider | null;
+  /**
+   * Set when the last speak() made no sound, holding the `id` it was given, so
+   * the UI can say so. Cleared by the next speak() or stop().
+   */
+  failed: SpeechFailure | null;
   /**
    * Speak text. Resolves when playback finishes, is stopped, or fails —
    * never rejects, so callers can `await` it in a conversation loop.
@@ -94,10 +116,32 @@ function pickBrowserVoice(lang: SpeechLanguage): SpeechSynthesisVoice | null {
   return (
     voices.find((v) => v.lang.toLowerCase() === locale) ??
     voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ??
-    // Hindi voices read Urdu-script text poorly but Roman/English well; for
-    // Urdu prefer any Urdu voice, else let the browser choose.
     null
   );
+}
+
+/**
+ * The browser's voice for a language, waiting briefly for the list (Chrome loads
+ * it lazily). Null when the device has none: many have no Urdu voice, and any
+ * other voice reads Urdu script as silence.
+ */
+async function findBrowserVoice(
+  lang: SpeechLanguage,
+): Promise<SpeechSynthesisVoice | null> {
+  const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+  if (!synth) return null;
+  if (synth.getVoices().length === 0) {
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        synth.removeEventListener("voiceschanged", done);
+        resolve();
+      };
+      const timer = setTimeout(done, 1000);
+      synth.addEventListener("voiceschanged", done);
+    });
+  }
+  return pickBrowserVoice(lang);
 }
 
 export function useTextToSpeech(): UseTextToSpeechReturn {
@@ -109,6 +153,8 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [provider, setProvider] = React.useState<TtsProvider | null>(null);
 
+  const [failed, setFailed] = React.useState<SpeechFailure | null>(null);
+
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = React.useRef<AudioContext | null>(null);
   const analyserRef = React.useRef<AnalyserNode | null>(null);
@@ -118,7 +164,7 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
   const tokenRef = React.useRef(0);
   const finishRef = React.useRef<(() => void) | null>(null);
   // Cache synthesized audio per (text, voice) so replays are instant.
-  const cacheRef = React.useRef(new Map<string, string>());
+  const cacheRef = React.useRef(new Map<string, { url: string; provider: SpokenProvider }>());
 
   const getAudio = React.useCallback((): HTMLAudioElement => {
     if (!audioRef.current) {
@@ -176,29 +222,33 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
       el.load();
     }
     if (browserSpeakingRef.current) window.speechSynthesis?.cancel();
+    setFailed(null);
     finish();
   }, [finish]);
 
+  /** Resolves false when nothing could be spoken. */
   const speakWithBrowser = React.useCallback(
-    (text: string, lang: SpeechLanguage, token: number): Promise<void> =>
-      new Promise((resolve) => {
-        const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-        const spoken = prepareTextForSpeech(text, lang);
-        if (!synth || !spoken) return resolve();
+    async (text: string, lang: SpeechLanguage, token: number): Promise<boolean> => {
+      const spoken = prepareTextForSpeech(text, lang);
+      if (!spoken) return true;
+      const voice = await findBrowserVoice(lang);
+      if (!voice) return false;
+      return new Promise((resolve) => {
+        const synth = window.speechSynthesis;
         const utter = new SpeechSynthesisUtterance(spoken);
         utter.lang = BROWSER_LOCALES[lang];
-        const voice = pickBrowserVoice(lang);
-        if (voice) utter.voice = voice;
+        utter.voice = voice;
         utter.rate = 1 + prefs.rate / 100;
-        utter.onend = () => resolve();
-        utter.onerror = () => resolve();
-        if (token !== tokenRef.current) return resolve();
+        utter.onend = () => resolve(true);
+        utter.onerror = () => resolve(false);
+        if (token !== tokenRef.current) return resolve(true);
         browserSpeakingRef.current = true;
         setProvider("browser");
         setStatus("speaking");
         synth.cancel();
         synth.speak(utter);
-      }),
+      });
+    },
     [prefs.rate],
   );
 
@@ -224,9 +274,10 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
 
         void (async () => {
           const cacheKey = `${prefs.gender}|${prefs.rate}|${text}`;
-          let url = cacheRef.current.get(cacheKey) ?? null;
+          let audio = cacheRef.current.get(cacheKey) ?? null;
+          let problem: SpeechProblem | null = null;
 
-          if (!url) {
+          if (!audio) {
             try {
               const res = (await withTimeout(
                 synthesize({
@@ -236,10 +287,18 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
                   rate: prefs.rate,
                 }),
                 SYNTHESIS_TIMEOUT_MS,
-              )) as { audioBase64: string; mimeType: string; provider: string | null } | null;
+              )) as Pick<
+                SynthesisResult,
+                "audioBase64" | "mimeType" | "provider" | "problem"
+              > | null;
               if (res?.provider && res.audioBase64) {
-                url = base64ToBlobUrl(res.audioBase64, res.mimeType || "audio/mpeg");
-                cacheRef.current.set(cacheKey, url);
+                audio = {
+                  url: base64ToBlobUrl(res.audioBase64, res.mimeType || "audio/mpeg"),
+                  provider: res.provider,
+                };
+                cacheRef.current.set(cacheKey, audio);
+              } else {
+                problem = res?.problem ?? null;
               }
             } catch (err) {
               console.warn("[tts] server synthesis failed:", err);
@@ -247,14 +306,16 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
           }
           if (token !== tokenRef.current) return; // superseded or stopped
 
-          if (url) {
+          if (audio) {
             const el = getAudio();
             ensureAnalyser();
             void audioCtxRef.current?.resume().catch(() => {});
             el.onended = () => token === tokenRef.current && finish();
             el.onerror = () => token === tokenRef.current && finish();
-            el.src = url;
-            setProvider("azure");
+            el.src = audio.url;
+            // Azure bakes the chosen speed into the audio; Gemini cannot.
+            el.playbackRate = audio.provider === "gemini" ? 1 + prefs.rate / 100 : 1;
+            setProvider(audio.provider);
             setStatus("speaking");
             try {
               await el.play();
@@ -265,8 +326,15 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
             }
           }
 
-          await speakWithBrowser(text, lang, token);
-          if (token === tokenRef.current) finish();
+          const spoke = await speakWithBrowser(text, lang, token);
+          if (token !== tokenRef.current) return;
+          if (!spoke) {
+            setFailed({
+              id: options.id ?? null,
+              messageKey: problem ? PROBLEM_MESSAGE[problem] : "tts.failed",
+            });
+          };
+          finish();
         })();
       });
     },
@@ -304,10 +372,10 @@ export function useTextToSpeech(): UseTextToSpeechReturn {
       audioCtx.current = null;
       analyser.current = null;
       levelBufRef.current = null;
-      cache.forEach((u) => URL.revokeObjectURL(u));
+      cache.forEach((a) => URL.revokeObjectURL(a.url));
       cache.clear();
     };
   }, []);
 
-  return { status, activeId, provider, speak, stop, unlock, getLevel };
+  return { status, activeId, provider, failed, speak, stop, unlock, getLevel };
 }

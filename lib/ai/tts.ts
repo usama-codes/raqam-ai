@@ -7,18 +7,24 @@
 //      Convex action. Native Pakistani Urdu voices (ur-PK-UzmaNeural /
 //      ur-PK-AsadNeural) and natural multilingual English voices. Free F0 tier
 //      (0.5M chars / month), then pay-as-you-go.
-//   2. Browser speechSynthesis — client-side, in hooks/useTextToSpeech.ts. Used
+//   2. Gemini speech on the caller's own Gemini key, same action. Free tier, and
+//      it reads Urdu script well.
+//   3. Browser speechSynthesis — client-side, in hooks/useTextToSpeech.ts. Used
 //      when the server path returns `provider: null` (no key, quota, outage).
 //
-// Everything in this file except `synthesizeWithAzure` is pure and unit-tested.
+// Everything in this file except the two `synthesizeWith…` calls is pure and unit-tested.
 
+import { classifyProviderError } from "./providers";
 import { prepareUrduForSpeech } from "./urdu-speech";
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
 export type SpeechLanguage = "ur" | "en";
 export type VoiceGender = "female" | "male";
-export type TtsProvider = "azure" | "browser";
+export type TtsProvider = "azure" | "gemini" | "browser";
+
+/** Why the server could not speak, when the user can do something about it. */
+export type SpeechProblem = "needs_gemini" | "quota" | "key_rejected";
 
 export interface SynthesisResult {
   audioBase64: string;
@@ -27,6 +33,7 @@ export interface SynthesisResult {
   /** The language the text was spoken in (after detection). */
   language: SpeechLanguage;
   error: string | null;
+  problem: SpeechProblem | null;
 }
 
 // ─── Voices ─────────────────────────────────────────────────────────────────────
@@ -55,7 +62,7 @@ export const BROWSER_LOCALES: Record<SpeechLanguage, string> = {
 export const MAX_TTS_CHARS = 2500;
 
 /** Give up on server synthesis after this long and use the browser voice. */
-export const SYNTHESIS_TIMEOUT_MS = 15_000;
+export const SYNTHESIS_TIMEOUT_MS = 35_000;
 
 /**
  * Upper bound on how long speaking `text` may take, end to end (synthesis +
@@ -229,6 +236,107 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+// ─── Gemini provider ────────────────────────────────────────────────────────────
+
+/**
+ * Tried in order. Each has its own free-tier quota (3 requests a minute in
+ * December 2026). Lite is the faster one.
+ */
+export const GEMINI_TTS_MODELS = [
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.8-flash-tts",
+] as const;
+
+export const GEMINI_VOICES: Record<VoiceGender, string> = {
+  female: "Sulafat",
+  male: "Charon",
+};
+
+const GEMINI_STYLE: Record<SpeechLanguage, string> = {
+  ur: "warm, clear and natural, in Pakistani Urdu",
+  en: "warm, clear and natural",
+};
+
+interface GeminiSpeechResponse {
+  steps?: Array<{
+    type: string;
+    content?: Array<{ type: string; data?: string; mime_type?: string }>;
+  }>;
+}
+
+/**
+ * Speak plain text with Gemini. Returns base64 WAV. Throws when every model
+ * fails, with the HTTP status in the message.
+ */
+export async function synthesizeWithGemini(opts: {
+  apiKey: string;
+  text: string;
+  language: SpeechLanguage;
+  gender: VoiceGender;
+  fetchImpl?: typeof fetch;
+}): Promise<string> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  let lastError: unknown;
+  for (const model of GEMINI_TTS_MODELS) {
+    try {
+      const res = await doFetch(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": opts.apiKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            // Do not keep the user's financial replies on Google's side.
+            store: false,
+            input: [
+              {
+                type: "user_input",
+                content: [
+                  {
+                    type: "text",
+                    text: opts.text,
+                    annotations: [
+                      {
+                        type: "speech_metadata",
+                        style: GEMINI_STYLE[opts.language],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            response_format: { type: "audio" },
+            generation_config: {
+              speech_config: [{ voice: GEMINI_VOICES[opts.gender] }],
+            },
+          }),
+        },
+      );
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        throw new Error(
+          `Gemini TTS HTTP ${res.status} ${detail.slice(0, 200)}`.trim(),
+        );
+      }
+      const body = (await res.json()) as GeminiSpeechResponse;
+      const audio = body.steps
+        ?.filter((s) => s.type === "model_output")
+        .flatMap((s) => s.content ?? [])
+        .find((c) => c.type === "audio")?.data;
+      if (!audio) throw new Error("Gemini TTS returned no audio");
+      return audio;
+    } catch (err) {
+      lastError = err;
+      // Another model will not accept a key this one refused.
+      if (classifyProviderError(err) === "key_rejected") break;
+    }
+  }
+  throw lastError;
+}
+
 // ─── Chain ──────────────────────────────────────────────────────────────────────
 
 export interface SynthesisChainInput {
@@ -242,6 +350,12 @@ export interface SynthesisChainInput {
 export interface SynthesisChainDeps {
   /** Present only when Azure is configured. Receives SSML, returns base64 MP3. */
   synthesizeAzure?: (ssml: string) => Promise<string>;
+  /** Present only when the caller's active key is a Gemini key. Returns base64 WAV. */
+  synthesizeGemini?: (
+    text: string,
+    language: SpeechLanguage,
+    gender: VoiceGender,
+  ) => Promise<string>;
   onProviderError?: (provider: string, err: unknown) => void;
 }
 
@@ -255,34 +369,63 @@ export async function synthesizeSpeechChain(
 ): Promise<SynthesisResult> {
   const language = detectSpeechLanguage(input.text, input.preferredLanguage);
   const text = prepareTextForSpeech(input.text, language);
-  const empty = { audioBase64: "", mimeType: "", provider: null, language };
+  const gender = input.gender ?? "female";
+  const empty = {
+    audioBase64: "",
+    mimeType: "",
+    provider: null,
+    language,
+    problem: null,
+  };
+  const report =
+    deps.onProviderError ??
+    ((p: string, e: unknown) => console.warn(`[tts] ${p} failed:`, e));
+  const errors: string[] = [];
+  const failed = (provider: string, err: unknown) => {
+    report(provider, err);
+    errors.push(`${provider}: ${err instanceof Error ? err.message : String(err)}`);
+  };
 
   if (!text) return { ...empty, error: "Nothing to speak" };
 
   if (deps.synthesizeAzure) {
     try {
-      const voice = AZURE_VOICES[language][input.gender ?? "female"];
       const audioBase64 = await deps.synthesizeAzure(
-        buildSsml(text, voice, input.rate ?? 0),
-      );
-      return {
-        audioBase64,
-        mimeType: "audio/mpeg",
-        provider: "azure",
-        language,
-        error: null,
-      };
-    } catch (err) {
-      (deps.onProviderError ?? ((p, e) => console.warn(`[tts] ${p} failed:`, e)))(
-        "azure",
-        err,
+        buildSsml(text, AZURE_VOICES[language][gender], input.rate ?? 0),
       );
       return {
         ...empty,
-        error: `azure: ${err instanceof Error ? err.message : String(err)}`,
+        audioBase64,
+        mimeType: "audio/mpeg",
+        provider: "azure",
+        error: null,
       };
+    } catch (err) {
+      failed("azure", err);
     }
   }
 
-  return { ...empty, error: "No TTS provider configured" };
+  let problem: SpeechProblem | null = "needs_gemini";
+  if (deps.synthesizeGemini) {
+    try {
+      const audioBase64 = await deps.synthesizeGemini(text, language, gender);
+      return {
+        ...empty,
+        audioBase64,
+        mimeType: "audio/wav",
+        provider: "gemini",
+        error: null,
+      };
+    } catch (err) {
+      failed("gemini", err);
+      const kind = classifyProviderError(err);
+      problem = kind === "no_key" ? null : kind;
+    }
+  }
+
+  return {
+    ...empty,
+    problem,
+    error: errors.join("; ") || "No TTS provider configured",
+  };
 }

@@ -10,6 +10,8 @@ import {
   prepareTextForSpeech,
   synthesizeSpeechChain,
   synthesizeWithAzure,
+  synthesizeWithGemini,
+  GEMINI_TTS_MODELS,
   speechWatchdogMs,
   SYNTHESIS_TIMEOUT_MS,
 } from "@/lib/ai/tts";
@@ -149,6 +151,52 @@ describe("synthesizeWithAzure", () => {
   });
 });
 
+describe("synthesizeWithGemini", () => {
+  const args = {
+    apiKey: "user-key",
+    text: "سلام",
+    language: "ur",
+    gender: "female",
+  } as const;
+  const spoken = () =>
+    Response.json({
+      steps: [
+        { type: "thought" },
+        { type: "model_output", content: [{ type: "audio", data: "QUJD" }] },
+      ],
+    });
+
+  it("tries the next model when one is over its quota", async () => {
+    const models: string[] = [];
+    const audio = await synthesizeWithGemini({
+      ...args,
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        expect(new Headers(init.headers).get("x-goog-api-key")).toBe("user-key");
+        const body = JSON.parse(init.body as string);
+        models.push(body.model);
+        expect(body.store).toBe(false);
+        return models.length === 1 ? new Response("", { status: 429 }) : spoken();
+      }) as typeof fetch,
+    });
+    expect(audio).toBe("QUJD");
+    expect(models).toEqual([...GEMINI_TTS_MODELS]);
+  });
+
+  it("stops at a rejected key", async () => {
+    let calls = 0;
+    await expect(
+      synthesizeWithGemini({
+        ...args,
+        fetchImpl: (async () => {
+          calls++;
+          return new Response("API_KEY_INVALID", { status: 400 });
+        }) as typeof fetch,
+      }),
+    ).rejects.toThrow("HTTP 400");
+    expect(calls).toBe(1);
+  });
+});
+
 describe("synthesizeSpeechChain", () => {
   it("uses Azure with the Urdu voice for Urdu text", async () => {
     let sentSsml = "";
@@ -167,6 +215,7 @@ describe("synthesizeSpeechChain", () => {
       provider: "azure",
       language: "ur",
       error: null,
+      problem: null,
     });
     expect(sentSsml).toContain("ur-PK-AsadNeural");
     expect(sentSsml).toContain("پانچ ہزار روپے");
@@ -208,6 +257,44 @@ describe("synthesizeSpeechChain", () => {
     );
     expect(res.provider).toBeNull();
     expect(res.error).toMatch(/No TTS provider/);
+  });
+
+  it("uses the caller's Gemini key when Azure fails", async () => {
+    const res = await synthesizeSpeechChain(
+      { text: "آپ کی بچت Rs. 5,000 ہے", preferredLanguage: "ur", gender: "male" },
+      {
+        synthesizeAzure: async () => {
+          throw new Error("Azure TTS HTTP 401");
+        },
+        synthesizeGemini: async (text, language, gender) => {
+          expect(text).toContain("پانچ ہزار روپے");
+          expect([language, gender]).toEqual(["ur", "male"]);
+          return "V0FW";
+        },
+        onProviderError: () => {},
+      },
+    );
+    expect(res).toMatchObject({
+      provider: "gemini",
+      mimeType: "audio/wav",
+      audioBase64: "V0FW",
+      problem: null,
+    });
+  });
+
+  it("says what the user can do when it cannot speak", async () => {
+    const run = (synthesizeGemini?: () => Promise<string>) =>
+      synthesizeSpeechChain(
+        { text: "hello", preferredLanguage: "en" },
+        { synthesizeGemini, onProviderError: () => {} },
+      );
+    const fail = (message: string) => async () => {
+      throw new Error(message);
+    };
+    expect((await run()).problem).toBe("needs_gemini");
+    expect((await run(fail("Gemini TTS HTTP 429"))).problem).toBe("quota");
+    expect((await run(fail("Gemini TTS HTTP 403"))).problem).toBe("key_rejected");
+    expect((await run(fail("Gemini TTS HTTP 500"))).problem).toBeNull();
   });
 
   it("does not call the provider for empty text", async () => {

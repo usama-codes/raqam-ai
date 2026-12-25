@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "@clerk/nextjs";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   LayoutDashboard,
@@ -41,55 +42,107 @@ function isNavActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Text that fades away when the sidebar shrinks to icons. It stays in the
+ *  page, so links and buttons keep their names for screen readers. */
+const fade = (open: boolean) =>
+  cn(
+    "transition-opacity duration-150 motion-reduce:transition-none",
+    open ? "opacity-100" : "opacity-0",
+  );
+
+const focusRing =
+  "outline-none focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]";
+
+/** Names an icon on hover or focus while the sidebar shows icons only. */
+function RailTip({
+  label,
+  open,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  children: React.ReactElement;
+}) {
+  const { language } = useLanguage();
+
+  return (
+    <Tooltip.Root disabled={open}>
+      <Tooltip.Trigger render={children} />
+      <Tooltip.Portal>
+        <Tooltip.Positioner
+          side={language === "ur" ? "left" : "right"}
+          sideOffset={10}
+          className="z-50"
+        >
+          <Tooltip.Popup className="rounded-[8px] bg-[#14231B] px-3 py-1 text-[13px] leading-[1.9] text-white shadow-lg">
+            {label}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
 function NavItem({
   href,
   label,
   icon: Icon,
   active,
   featured,
-}: NavLink & { active: boolean }) {
+  open,
+  onSelect,
+}: NavLink & { active: boolean; open: boolean; onSelect: () => void }) {
   const reduceMotion = useReducedMotion();
 
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        // Logical padding — icons stay on the inline-start side in RTL/LTR
-        "relative flex items-center gap-3 rounded-[12px] ps-3 pe-3 py-2.5 short:py-1.5 leading-[1.7] outline-none transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]",
-        featured ? "min-h-12 text-[16px]" : "min-h-11 text-[15px]",
-        active
-          ? "bg-[#E8B931] font-semibold text-[#0B3B26] shadow-[0_1px_0_rgba(0,0,0,0.12)]"
-          : featured
-            ? "bg-[#E8B931]/16 font-medium text-[#F7ECC0] hover:bg-[#E8B931]/25"
-            : "bg-transparent text-[#C4D6C9] hover:bg-white/[0.09]",
-      )}
-    >
-      {active && !reduceMotion ? (
-        <motion.span
-          layoutId="sidebar-active-pill"
-          className="pointer-events-none absolute inset-0 rounded-[12px] bg-[#E8B931]"
-          transition={{ type: "spring", stiffness: 380, damping: 32 }}
-          aria-hidden
-        />
-      ) : null}
-      <Icon
+    <RailTip label={label} open={open}>
+      <Link
+        href={href}
+        onClick={onSelect}
+        aria-current={active ? "page" : undefined}
         className={cn(
-          "relative z-[1] shrink-0",
-          featured ? "h-6 w-6" : "h-[22px] w-[22px]",
+          // Logical padding — icons stay on the inline-start side in RTL/LTR
+          "relative flex items-center gap-3 rounded-[12px] ps-3 pe-3 py-2.5 short:py-1.5 leading-[1.7] outline-none transition-colors",
+          "focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]",
+          featured ? "min-h-12 text-[16px]" : "min-h-11 text-[15px]",
           active
-            ? "text-[#0B3B26]"
+            ? "bg-[#E8B931] font-semibold text-[#0B3B26] shadow-[0_1px_0_rgba(0,0,0,0.12)]"
             : featured
-              ? "text-[#E8B931]"
-              : "text-[#8FB49E]",
+              ? "bg-[#E8B931]/16 font-medium text-[#F7ECC0] hover:bg-[#E8B931]/25"
+              : "bg-transparent text-[#C4D6C9] hover:bg-white/[0.09]",
         )}
-        aria-hidden
-      />
-      <span className="relative z-[1] min-w-0 flex-1 overflow-visible whitespace-nowrap">
-        {label}
-      </span>
-    </Link>
+      >
+        {active && !reduceMotion ? (
+          <motion.span
+            layoutId="sidebar-active-pill"
+            className="pointer-events-none absolute inset-0 rounded-[12px] bg-[#E8B931]"
+            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            aria-hidden
+          />
+        ) : null}
+        <span className="relative z-[1] grid w-6 shrink-0 place-items-center">
+          <Icon
+            className={cn(
+              featured ? "h-6 w-6" : "h-[22px] w-[22px]",
+              active
+                ? "text-[#0B3B26]"
+                : featured
+                  ? "text-[#E8B931]"
+                  : "text-[#8FB49E]",
+            )}
+            aria-hidden
+          />
+        </span>
+        <span
+          className={cn(
+            "relative z-[1] min-w-0 flex-1 overflow-visible whitespace-nowrap",
+            fade(open),
+          )}
+        >
+          {label}
+        </span>
+      </Link>
+    </RailTip>
   );
 }
 
@@ -97,14 +150,24 @@ function NavSection({
   title,
   items,
   pathname,
+  open,
+  onSelect,
 }: {
   title: string;
   items: NavLink[];
   pathname: string;
+  open: boolean;
+  onSelect: () => void;
 }) {
   return (
     <div className="flex flex-col gap-1 short:gap-0.5">
-      <span className="px-3 pb-1.5 short:sr-only text-[12px] leading-[1.7] text-[#5F8C74]">
+      {/* Keeps its height when faded, so the icons below never shift */}
+      <span
+        className={cn(
+          "whitespace-nowrap px-3 pb-1.5 short:sr-only text-[12px] leading-[1.7] text-[#5F8C74]",
+          fade(open),
+        )}
+      >
         {title}
       </span>
       {items.map((item) => (
@@ -112,6 +175,8 @@ function NavSection({
           key={item.href}
           {...item}
           active={isNavActive(pathname, item.href)}
+          open={open}
+          onSelect={onSelect}
         />
       ))}
     </div>
@@ -124,6 +189,16 @@ export function Sidebar() {
   const { t } = useLanguage();
   const { openPalette, openHelp } = useKeyboardShortcuts();
   const mod = useModKeyLabel();
+
+  // Icons only until the menu button is pressed. Picking a page, from here or
+  // from the keyboard, goes back to icons.
+  const [open, setOpen] = React.useState(false);
+  const [lastPath, setLastPath] = React.useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
+  const collapse = () => setOpen(false);
 
   const displayName = user?.name || user?.username || t("nav.userFallback");
   const displayContact = user?.email || user?.phone || user?.username || "";
@@ -167,106 +242,186 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col gap-7 overflow-hidden bg-[#0B3B26] px-5 py-[26px] short:gap-4 short:py-4 text-[#DCE7DF] lg:flex">
-      {/* Brand — Nastaliq mark + رقم always visible (no hover gate) */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-[38px] w-[38px] place-items-center rounded-[11px] bg-[#E8B931] pb-1 font-[var(--font-noto-nastaliq-urdu)] text-[19px] font-bold leading-none text-[#0B3B26]">
-            ر
-          </div>
-          <div className="flex flex-col">
-            <span className="font-[var(--font-noto-nastaliq-urdu)] text-[20px] font-bold leading-[1.7] text-white">
-              رقم
-            </span>
-            <span className="font-[var(--font-manrope)] text-[10px] tracking-[.22em] text-[#8FB49E]">
-              RAQAM&nbsp;AI
-            </span>
-          </div>
-        </div>
-        <p className="mt-2 short:hidden text-[13px] leading-[1.9] text-[#8FB49E]">
-          {t("nav.tagline")}
-        </p>
-      </div>
-
-      {/* Command palette entry — mirrors Ctrl/⌘+K for mouse users */}
-      <button
-        type="button"
-        onClick={openPalette}
-        aria-keyshortcuts="Control+K Meta+K"
-        className="-mt-2 short:mt-0 flex min-h-11 items-center gap-2.5 rounded-[12px] border border-white/[0.12] bg-white/[0.05] px-3 text-[14px] text-[#B9CFC1] outline-none transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
+    <Tooltip.Provider delay={200}>
+      <aside
+        id="app-sidebar"
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 flex-col gap-6 overflow-hidden bg-[#0B3B26] px-3.5 py-5 short:gap-4 short:py-4 text-[#DCE7DF] lg:flex",
+          "transition-[width] duration-200 ease-out motion-reduce:transition-none",
+          open ? "w-[268px]" : "w-[76px]",
+        )}
       >
-        <Search className="h-[18px] w-[18px] shrink-0 text-[#8FB49E]" aria-hidden />
-        <span className="flex-1 text-start">{t("keyboard.openPalette")}</span>
-        <span aria-hidden className="inline-flex items-center gap-1" dir="ltr">
-          <Kbd tone="dark">{mod}</Kbd>
-          <Kbd tone="dark">K</Kbd>
-        </span>
-      </button>
-
-      <nav
-        // On short windows the links scroll, without showing a scroll bar. The
-        // padding keeps focus rings from being cut off.
-        className="-mx-2 flex min-h-0 flex-1 flex-col gap-6 short:gap-2 overflow-y-auto overflow-x-hidden px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label={t("nav.sectionMain")}
-      >
-        <NavSection
-          title={t("nav.sectionMain")}
-          items={mainNav}
-          pathname={pathname}
-        />
-        <NavSection
-          title={t("nav.sectionMoney")}
-          items={moneyNav}
-          pathname={pathname}
-        />
-        {/* Tools: untitled group under a soft divider — keeps section labels ≤ 2 */}
-        <div className="flex flex-col gap-1 border-t border-white/[0.1] pt-4 short:gap-0.5 short:pt-2">
-          {toolsNav.map((item) => (
-            <NavItem
-              key={item.href}
-              {...item}
-              active={isNavActive(pathname, item.href)}
-            />
-          ))}
-        </div>
-      </nav>
-
-      {/* User + sign-out — ≥44px hit targets */}
-      <div className="flex items-center justify-between gap-2 border-t border-white/[.12] pt-4 short:pt-3">
-        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1E5B3E] text-[14px] text-[#DCE7DF]">
-            {initials || "؟"}
-          </div>
-          <div className="flex min-w-0 flex-col leading-[1.6]">
-            <span className="truncate text-[14px] text-white">{displayName}</span>
-            {displayContact ? (
-              <span className="truncate font-[var(--font-manrope)] text-[11px] text-[#8FB49E]">
-                {displayContact}
-              </span>
-            ) : null}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={openHelp}
-          aria-label={t("keyboard.openHelp")}
-          aria-keyshortcuts="Shift+?"
-          title={`${t("keyboard.openHelp")} (?)`}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-[#8FB49E] outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
-        >
-          <Keyboard className="h-5 w-5" aria-hidden />
-        </button>
-        <SignOutButton redirectUrl="/login">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-label={t("nav.signOut")}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-[#8FB49E] outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#E8B931] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B3B26]"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="app-sidebar"
+            aria-label={t(open ? "nav.collapse" : "nav.expand")}
+            title={t(open ? "nav.collapse" : "nav.expand")}
+            className={cn(
+              "grid h-12 w-12 shrink-0 place-items-center rounded-[12px] text-[#C4D6C9] transition-colors hover:bg-white/10 hover:text-white",
+              focusRing,
+            )}
           >
-            <LogOut className="h-5 w-5" />
+            <Menu className="h-[22px] w-[22px]" aria-hidden />
           </button>
-        </SignOutButton>
-      </div>
-    </aside>
+          <div
+            aria-hidden={!open}
+            className={cn(
+              "flex items-center gap-2.5 whitespace-nowrap",
+              fade(open),
+            )}
+          >
+            <div className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[11px] bg-[#E8B931] pb-1 font-[var(--font-noto-nastaliq-urdu)] text-[19px] font-bold leading-none text-[#0B3B26]">
+              ر
+            </div>
+            <div className="flex flex-col">
+              <span className="font-[var(--font-noto-nastaliq-urdu)] text-[20px] font-bold leading-[1.5] text-white">
+                رقم
+              </span>
+              <span className="font-[var(--font-manrope)] text-[10px] tracking-[.22em] text-[#8FB49E]">
+                RAQAM&nbsp;AI
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Command palette entry — mirrors Ctrl/⌘+K for mouse users */}
+        <RailTip label={t("keyboard.openPalette")} open={open}>
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-keyshortcuts="Control+K Meta+K"
+            className={cn(
+              "flex min-h-11 shrink-0 items-center gap-3 rounded-[12px] border border-white/[0.12] bg-white/[0.05] ps-[11px] pe-3 text-[14px] text-[#B9CFC1] transition-colors hover:bg-white/[0.09] hover:text-white",
+              focusRing,
+            )}
+          >
+            <span className="grid w-6 shrink-0 place-items-center">
+              <Search
+                className="h-[18px] w-[18px] text-[#8FB49E]"
+                aria-hidden
+              />
+            </span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 whitespace-nowrap text-start",
+                fade(open),
+              )}
+            >
+              {t("keyboard.openPalette")}
+            </span>
+            <span
+              aria-hidden
+              className={cn("inline-flex items-center gap-1", fade(open))}
+              dir="ltr"
+            >
+              <Kbd tone="dark">{mod}</Kbd>
+              <Kbd tone="dark">K</Kbd>
+            </span>
+          </button>
+        </RailTip>
+
+        <nav
+          // On short windows the links scroll, without showing a scroll bar. The
+          // padding keeps focus rings from being cut off.
+          className="-mx-2 flex min-h-0 flex-1 flex-col gap-6 short:gap-2 overflow-y-auto overflow-x-hidden px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label={t("nav.sectionMain")}
+        >
+          <NavSection
+            title={t("nav.sectionMain")}
+            items={mainNav}
+            pathname={pathname}
+            open={open}
+            onSelect={collapse}
+          />
+          <NavSection
+            title={t("nav.sectionMoney")}
+            items={moneyNav}
+            pathname={pathname}
+            open={open}
+            onSelect={collapse}
+          />
+          {/* Tools: untitled group under a soft divider — keeps section labels ≤ 2 */}
+          <div className="flex flex-col gap-1 border-t border-white/[0.1] pt-4 short:gap-0.5 short:pt-2">
+            {toolsNav.map((item) => (
+              <NavItem
+                key={item.href}
+                {...item}
+                active={isNavActive(pathname, item.href)}
+                open={open}
+                onSelect={collapse}
+              />
+            ))}
+          </div>
+        </nav>
+
+        {/* User + sign-out. As icons only the avatar shows, and opens the rest. */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/[.12] pt-4 short:pt-3">
+          <RailTip label={displayName} open={open}>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              // Only a control while collapsed; open, it is just the user's name
+              tabIndex={open ? -1 : 0}
+              className={cn(
+                "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full ps-0.5 text-start",
+                open && "cursor-default",
+                focusRing,
+              )}
+            >
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1E5B3E] text-[14px] text-[#DCE7DF]">
+                {initials || "؟"}
+              </span>
+              <span
+                className={cn(
+                  "flex min-w-0 flex-col leading-[1.6]",
+                  fade(open),
+                )}
+              >
+                <span className="truncate text-[14px] text-white">
+                  {displayName}
+                </span>
+                {displayContact ? (
+                  <span className="truncate font-[var(--font-manrope)] text-[11px] text-[#8FB49E]">
+                    {displayContact}
+                  </span>
+                ) : null}
+              </span>
+            </button>
+          </RailTip>
+          <div className={cn("shrink-0", open ? "flex gap-2" : "hidden")}>
+            <button
+              type="button"
+              onClick={openHelp}
+              aria-label={t("keyboard.openHelp")}
+              aria-keyshortcuts="Shift+?"
+              title={`${t("keyboard.openHelp")} (?)`}
+              className={cn(
+                "grid h-11 w-11 place-items-center rounded-[10px] text-[#8FB49E] transition-colors hover:bg-white/10 hover:text-white",
+                focusRing,
+              )}
+            >
+              <Keyboard className="h-5 w-5" aria-hidden />
+            </button>
+            <SignOutButton redirectUrl="/login">
+              <button
+                type="button"
+                aria-label={t("nav.signOut")}
+                title={t("nav.signOut")}
+                className={cn(
+                  "grid h-11 w-11 place-items-center rounded-[10px] text-[#8FB49E] transition-colors hover:bg-white/10 hover:text-white",
+                  focusRing,
+                )}
+              >
+                <LogOut className="h-5 w-5 rtl:-scale-x-100" aria-hidden />
+              </button>
+            </SignOutButton>
+          </div>
+        </div>
+      </aside>
+    </Tooltip.Provider>
   );
 }
 

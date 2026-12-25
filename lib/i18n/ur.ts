@@ -21,7 +21,8 @@ export const ur = {
   "nav.sectionMoney": "پیسہ",
   "nav.sectionMore": "مزید",
   "nav.signOut": "باہر نکلیں",
-  "nav.tagline": "اردو بولنے والوں کے لیے مالی معاون",
+  "nav.expand": "مینو کھولیں",
+  "nav.collapse": "مینو بند کریں",
   "nav.userFallback": "صارف",
 
   // ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -648,6 +649,10 @@ export const ur = {
   "tts.listen": "سنیں",
   "tts.stop": "روکیں",
   "tts.loading": "آواز تیار ہو رہی ہے…",
+  "tts.failed": "آواز نہیں چل سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔",
+  "tts.needsGemini": "سننے کے لیے Google Gemini کی کلید چاہیے۔ اسے ترتیبات میں شامل کریں۔",
+  "tts.quota": "آپ کی Gemini کلید کی آواز کی حد پوری ہو گئی ہے۔ کچھ دیر بعد دوبارہ کوشش کریں۔",
+  "tts.keyRejected": "گوگل نے آپ کی Gemini کلید قبول نہیں کی۔ ترتیبات میں چیک کریں۔",
   "tts.autoSpeakOn": "جواب بول کر سنائیں: آن",
   "tts.autoSpeakOff": "جواب بول کر سنائیں: آف",
   "tts.autoSpeakHint": "ہر نیا جواب خود بخود آواز میں سنائیں",

@@ -305,6 +305,7 @@ export function useVoiceCall({
     voiceSupported: voice.supported,
     voiceError: voice.error,
     ttsProvider: tts.provider,
+    speechFailure: tts.failed,
     start,
     end,
     tapOrb,
