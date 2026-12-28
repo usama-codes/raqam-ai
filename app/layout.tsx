@@ -56,6 +56,10 @@ export const metadata: Metadata = {
       "BbzGmDjoAfBa8FzfiFOF1kFP4S4fq3gimJ1A8ijhFZ0",
       "7bM1AXE0vSsjMrESa4Ar_2r-EGM8jPeUtPBVn1SyOxQ",
     ],
+    other: {
+      "ahrefs-site-verification":
+        "e7f9b2e3ab9af3f467c1a8163f95a7e9854ba14c99b4dbb14dc1e70b4fc5a566",
+    },
   },
 };
 
