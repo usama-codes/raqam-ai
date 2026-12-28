@@ -3,12 +3,25 @@ import Link from "next/link";
 import { MarketingShell } from "@/components/landing/MarketingShell";
 import { FeatureCard } from "@/components/landing/FeatureCard";
 import { FEATURES, parseMarketingLang } from "@/lib/marketing/features";
+import { marketingMetadata } from "@/lib/marketing/seo";
 
-export const metadata: Metadata = {
-  title: "Features · Raqam-AI",
-  description:
-    "Everything Raqam does: Urdu money chat, voice and calls, receipts, statement import, budgets, goals, alerts and more.",
-};
+const META = {
+  ur: {
+    title: "سب سہولیات | Raqam AI",
+    description:
+      "رقم کی ہر سہولت ایک جگہ: اردو میں مالی گفتگو، آواز اور کال، رسیدیں، بجٹ، اہداف اور الرٹس۔",
+  },
+  en: {
+    title: "Features | Raqam AI",
+    description:
+      "Everything Raqam does: Urdu money chat, voice and calls, receipts, statement import, budgets, goals, alerts and more.",
+  },
+} as const;
+
+export async function generateMetadata(props: PageProps<"/features">): Promise<Metadata> {
+  const lang = parseMarketingLang((await props.searchParams).lang);
+  return marketingMetadata({ path: "/features", lang, ...META[lang] });
+}
 
 const COPY = {
   ur: {

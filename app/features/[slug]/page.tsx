@@ -11,6 +11,7 @@ import {
   parseMarketingLang,
   withLang,
 } from "@/lib/marketing/features";
+import { absoluteUrl, jsonLd, marketingMetadata } from "@/lib/marketing/seo";
 import { cn } from "@/lib/utils";
 
 export const dynamicParams = false;
@@ -22,13 +23,16 @@ export function generateStaticParams() {
 export async function generateMetadata(
   props: PageProps<"/features/[slug]">,
 ): Promise<Metadata> {
-  const { slug } = await props.params;
+  const [{ slug }, search] = await Promise.all([props.params, props.searchParams]);
   const f = getFeature(slug);
   if (!f) return {};
-  return {
-    title: `${f.en.title} · Raqam-AI`,
-    description: f.en.summary,
-  };
+  const lang = parseMarketingLang(search.lang);
+  return marketingMetadata({
+    path: `/features/${slug}`,
+    lang,
+    title: `${f[lang].title} | Raqam AI`,
+    description: f[lang].summary,
+  });
 }
 
 const COPY = {
@@ -91,8 +95,24 @@ export default async function FeaturePage(props: PageProps<"/features/[slug]">) 
   const PrevIcon = ur ? ArrowRight : ArrowLeft;
   const NextIcon = ur ? ArrowLeft : ArrowRight;
 
+  const breadcrumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      [c.home, "/"],
+      [c.features, "/features"],
+      [copy.title, `/features/${feature.slug}`],
+    ].map(([name, path], i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name,
+      item: absoluteUrl(path, lang),
+    })),
+  };
+
   return (
     <MarketingShell lang={lang} path={`/features/${feature.slug}`}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs) }} />
       {/* ── Hero ── */}
       <section className="relative overflow-hidden border-b border-[#E7E2D6]">
         <div

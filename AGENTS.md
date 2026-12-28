@@ -953,8 +953,8 @@ Each phase is a gate. A phase is **COMPLETE** only when every success criterion 
 
 **Files likely affected:**
 
-- `app/(app)/**`
-- `app/(auth)/**`
+- `app/(clerk)/(app)/**`
+- `app/(clerk)/(auth)/**`
 - `components/**`
 - `public/fonts/`
 - `app/layout.tsx`
@@ -1055,7 +1055,7 @@ Each phase is a gate. A phase is **COMPLETE** only when every success criterion 
 
 - `convex/auth.config.ts`
 - `convex/users.ts` (new)
-- `app/(auth)/login/`, `app/(auth)/signup/`
+- `app/(clerk)/(auth)/login/`, `app/(clerk)/(auth)/signup/`
 - `middleware.ts`
 - `lib/auth.ts` (new)
 
@@ -1170,7 +1170,7 @@ Each phase is a gate. A phase is **COMPLETE** only when every success criterion 
 **Files likely affected:**
 
 - `components/transactions/**`
-- `app/(app)/transactions/`
+- `app/(clerk)/(app)/transactions/`
 - `components/dashboard/`
 - `hooks/useTransactions.ts`
 
@@ -1224,7 +1224,7 @@ Each phase is a gate. A phase is **COMPLETE** only when every success criterion 
 
 - `components/budgets/**`
 - `components/goals/**`
-- `app/(app)/budgets/`, `app/(app)/goals/`
+- `app/(clerk)/(app)/budgets/`, `app/(clerk)/(app)/goals/`
 - `hooks/useBudgets.ts`, `hooks/useSavingsGoals.ts`
 - `lib/finance/calculations.ts`
 
@@ -1335,7 +1335,7 @@ Each phase is a gate. A phase is **COMPLETE** only when every success criterion 
 - `convex/conversations.ts`, `convex/messages.ts`
 - `hooks/useAssistant.ts`
 - `components/assistant/**`
-- `app/(app)/assistant/`
+- `app/(clerk)/(app)/assistant/`
 
 **Do not:**
 
@@ -1579,7 +1579,7 @@ Import pipeline (must implement in order):
 - `convex/imports.ts` (new)
 - `lib/finance/import/csv.ts`, `lib/finance/import/normalizer.ts`
 - `components/import/**` (new)
-- `app/(app)/transactions/import/`
+- `app/(clerk)/(app)/transactions/import/`
 
 **Tests:**
 
