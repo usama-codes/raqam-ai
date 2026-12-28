@@ -1,5 +1,8 @@
 // lib/marketing/routing.ts — Which requests can be served without Clerk.
 
+/** Request header that carries `?lang=` to the root layout, which can't read the URL. */
+export const MARKETING_LANG_HEADER = "x-marketing-lang";
+
 /** The landing page and the public feature pages. */
 export function isMarketingPath(pathname: string): boolean {
   return (

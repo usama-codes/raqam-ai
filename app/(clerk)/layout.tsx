@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
+import { RootDocument } from "@/components/RootDocument";
+import { rootMetadata } from "@/lib/marketing/seo";
 
 // Sign-in and private pages have nothing to offer a search engine.
 export const metadata: Metadata = {
+  ...rootMetadata,
   robots: { index: false, follow: true },
 };
 
@@ -34,9 +37,13 @@ const clerkAppearance = {
 } as const;
 
 /**
- * Every page that needs an account. Clerk lives here, not in the root layout, so
+ * Every page that needs an account. Clerk lives here, not in app/(marketing), so
  * the public pages load without its scripts and its sign-in redirect.
  */
 export default function ClerkLayout({ children }: { children: React.ReactNode }) {
-  return <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>;
+  return (
+    <RootDocument lang="ur">
+      <ClerkProvider appearance={clerkAppearance}>{children}</ClerkProvider>
+    </RootDocument>
+  );
 }
