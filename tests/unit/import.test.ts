@@ -398,6 +398,59 @@ describe("suggestCategory", () => {
     expect(suggestCategory("random transfer xyz")).toBeUndefined();
     expect(suggestCategory("")).toBeUndefined();
   });
+
+  it.each([
+    ["coffee", "food"],
+    ["Coffee shop", "food"],
+    ["gift for parents", "gifts"],
+    ["Parents medicine", "health"],
+    ["Nutshell cafe", "food"],
+    ["toffee", undefined],
+    ["Feed for cat", undefined],
+    ["Current account transfer", undefined],
+    ["Torrent subscription", undefined],
+    ["Transparent sheets", undefined],
+    ["Business lunch", undefined],
+    ["Business income", undefined],
+    ["Busy Bee toys", undefined],
+    ["Syllabus", undefined],
+    ["Seashells decor", undefined],
+    ["Office chair", undefined],
+    ["Chair repair", undefined],
+    ["Dawat dinner", undefined],
+    ["Dawar Khan", undefined],
+    ["Wasabi sauce", undefined],
+    ["Wasay Ahmed transfer", undefined],
+    ["Billiards club", undefined],
+    ["Billboard ad", undefined],
+    ["Restore phone screen", undefined],
+    ["Metropole Hotel", undefined],
+    ["Steamed rice", undefined],
+  ])(
+    "does not match keywords inside other words: %s → %s",
+    (desc, expected) => {
+      expect(suggestCategory(desc)).toBe(expected);
+    },
+  );
+
+  it.each([
+    ["McDonalds DHA", "food"],
+    ["McDonald's", "food"],
+    ["2 burgers", "food"],
+    ["School fees", "education"],
+    ["UBER*TRIP 4411", "transportation"],
+    ["KFC_LAHORE", "food"],
+    ["JAZZCASH03001234567", "phone"],
+    ["Supermarket", "shopping"],
+    ["Bookstore", "education"],
+    ["Dawai", "health"],
+    ["Freelancer payment", "freelance"],
+  ])(
+    "still matches plurals, bank narrations and variants: %s → %s",
+    (desc, expected) => {
+      expect(suggestCategory(desc)).toBe(expected);
+    },
+  );
 });
 
 // ─── duplicate detection ───────────────────────────────────────────────────
