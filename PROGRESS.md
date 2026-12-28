@@ -66,18 +66,18 @@
 
 | Screen               | File                                                | Built | Responsive | RTL |
 | -------------------- | --------------------------------------------------- | ----- | ---------- | --- |
-| Dashboard            | `app/(app)/dashboard/page.tsx`                      | ✅    | ✅         | ✅  |
-| Transactions list    | `app/(app)/transactions/page.tsx`                   | ✅    | ✅         | ✅  |
+| Dashboard            | `app/(clerk)/(app)/dashboard/page.tsx`                      | ✅    | ✅         | ✅  |
+| Transactions list    | `app/(clerk)/(app)/transactions/page.tsx`                   | ✅    | ✅         | ✅  |
 | Add/edit transaction | `components/transactions/TransactionFormDialog.tsx` | ✅    | ✅         | ✅  |
-| Budget overview      | `app/(app)/budgets/page.tsx`                        | ✅    | ✅         | ✅  |
-| Savings goals list   | `app/(app)/goals/page.tsx`                          | ✅    | ✅         | ✅  |
-| Assistant chat       | `app/(app)/assistant/page.tsx`                      | ✅    | ✅         | ✅  |
-| Settings             | `app/(app)/settings/page.tsx`                       | ✅    | ✅         | ✅  |
+| Budget overview      | `app/(clerk)/(app)/budgets/page.tsx`                        | ✅    | ✅         | ✅  |
+| Savings goals list   | `app/(clerk)/(app)/goals/page.tsx`                          | ✅    | ✅         | ✅  |
+| Assistant chat       | `app/(clerk)/(app)/assistant/page.tsx`                      | ✅    | ✅         | ✅  |
+| Settings             | `app/(clerk)/(app)/settings/page.tsx`                       | ✅    | ✅         | ✅  |
 | Navigation sidebar   | `components/layout/sidebar.tsx`                     | ✅    | ✅         | ✅  |
 | Mobile bottom nav    | `components/layout/sidebar.tsx` (exported)          | ✅    | ✅         | ✅  |
-| Login                | `app/(auth)/login/page.tsx`                         | ✅    | ✅         | ✅  |
-| Signup/Onboarding    | `app/(auth)/signup/page.tsx`                        | ✅    | ✅         | ✅  |
-| Import (shell)       | `app/(app)/import/page.tsx`                         | ✅    | ✅         | ✅  |
+| Login                | `app/(clerk)/(auth)/login/page.tsx`                         | ✅    | ✅         | ✅  |
+| Signup/Onboarding    | `app/(clerk)/(auth)/signup/page.tsx`                        | ✅    | ✅         | ✅  |
+| Import (shell)       | `app/(clerk)/(app)/import/page.tsx`                         | ✅    | ✅         | ✅  |
 
 ### Tests
 
@@ -197,9 +197,9 @@ _None — phase complete._
 | File                            | Change                                          |
 | ------------------------------- | ----------------------------------------------- |
 | `app/layout.tsx`                | `ClerkProvider` wrapping entire app             |
-| `app/(app)/layout.tsx`          | `ConvexClientProvider` + `UserCreationGuard`    |
-| `app/(auth)/login/page.tsx`     | Clerk `SignIn` component with styled appearance |
-| `app/(auth)/signup/page.tsx`    | Clerk `SignUp` component with styled appearance |
+| `app/(clerk)/(app)/layout.tsx`          | `ConvexClientProvider` + `UserCreationGuard`    |
+| `app/(clerk)/(auth)/login/page.tsx`     | Clerk `SignIn` component with styled appearance |
+| `app/(clerk)/(auth)/signup/page.tsx`    | Clerk `SignUp` component with styled appearance |
 | `app/page.tsx`                  | Server-side auth-aware redirect                 |
 | `components/layout/sidebar.tsx` | Dynamic user info from Clerk + sign out button  |
 | `.env.example`                  | Added Clerk redirect URL variables              |
@@ -297,7 +297,7 @@ _None — phase complete._
 | File                              | Change                                                                                                                                                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hooks/useTransactions.ts`        | Added `TransactionFilters` interface; hook now accepts optional filters; removed hardcoded month restriction; client-side filtering for type, categoryIds, search                                  |
-| `app/(app)/transactions/page.tsx` | Added working search input with debounce, type toggle buttons, category multiselect dropdown, date range picker, "load more" pagination (20/page), clear filters button, filter-aware empty states |
+| `app/(clerk)/(app)/transactions/page.tsx` | Added working search input with debounce, type toggle buttons, category multiselect dropdown, date range picker, "load more" pagination (20/page), clear filters button, filter-aware empty states |
 
 ### Features implemented
 
@@ -356,10 +356,10 @@ _None — phase complete._
 
 | File                              | Change                                                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/(app)/layout.tsx`            | Wrapped with `ToastProvider` for app-wide toast notifications                                                                         |
-| `app/(app)/budgets/page.tsx`      | Full rewrite: budget creation dialog, category add/edit/delete dialogs, toast notifications, edit/delete buttons on each category row |
-| `app/(app)/goals/page.tsx`        | Full rewrite: goal creation/edit dialog, delete confirmation, contribution dialog, edit/delete buttons on each goal card              |
-| `app/(app)/transactions/page.tsx` | Added `useBudgets` + `useToast` imports; budget warning toast fires after expense transactions that push a category to 80%+ or 100%+  |
+| `app/(clerk)/(app)/layout.tsx`            | Wrapped with `ToastProvider` for app-wide toast notifications                                                                         |
+| `app/(clerk)/(app)/budgets/page.tsx`      | Full rewrite: budget creation dialog, category add/edit/delete dialogs, toast notifications, edit/delete buttons on each category row |
+| `app/(clerk)/(app)/goals/page.tsx`        | Full rewrite: goal creation/edit dialog, delete confirmation, contribution dialog, edit/delete buttons on each goal card              |
+| `app/(clerk)/(app)/transactions/page.tsx` | Added `useBudgets` + `useToast` imports; budget warning toast fires after expense transactions that push a category to 80%+ or 100%+  |
 
 ### Features implemented
 
@@ -501,7 +501,7 @@ _None — phase complete._
 | `lib/ai/orchestrator.ts`       | Added `pendingAction` to `OrchestratorResult`; added `extractActionFromContent()` JSON parser/validator     |
 | `convex/ai.ts`                 | After orchestration, creates `pendingAction` when action is proposed                                        |
 | `hooks/useAssistant.ts`        | Added reactive `pendingActions` query, `confirmAction()`, `rejectAction()` methods                          |
-| `app/(app)/assistant/page.tsx` | Renders `ConfirmationCard` for each pending action below the chat messages                                  |
+| `app/(clerk)/(app)/assistant/page.tsx` | Renders `ConfirmationCard` for each pending action below the chat messages                                  |
 | `lib/i18n/ur.ts`               | Added 11 new keys for action confirmation UI (actionProposed, actionConfirm, actionReject, etc.)            |
 | `lib/i18n/en.ts`               | Added matching English translations for action confirmation UI                                              |
 
@@ -651,7 +651,7 @@ Analyze Agent → uses projection/anomaly/what-if/goal data to frame response
 | File                           | Change                                                                                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `convex/ai.ts`                 | Added `processReceipt` action: Gemini vision REST call, JSON extraction, error handling                      |
-| `app/(app)/assistant/page.tsx` | Wired voice recording UI (mic button, recording indicator, transcript review), receipt dialog, send handlers |
+| `app/(clerk)/(app)/assistant/page.tsx` | Wired voice recording UI (mic button, recording indicator, transcript review), receipt dialog, send handlers |
 | `lib/i18n/ur.ts`               | Added 15 voice + receipt i18n keys                                                                           |
 | `lib/i18n/en.ts`               | Added matching English translations                                                                          |
 
@@ -740,7 +740,7 @@ a clear warning when `ASSEMBLYAI_API_KEY` is missing from the Convex env.
 | `lib/audio/wav.ts`             | **new** — pure `encodeWav` / `downsampleMono` / `mixToMono` / `arrayBufferToBase64`                                   |
 | `convex/ai.ts`                 | `transcribeAudio` composes the chain; returns `{ transcript, provider, error }`; sanitizes MIME; warns on missing key |
 | `hooks/useVoiceInput.ts`       | rewrite — MediaRecorder→WAV→server primary, Web Speech parallel/tertiary, `provider` + `VoiceErrorCode`               |
-| `app/(app)/assistant/page.tsx` | muted "Transcribed by …" label; localized voice errors; `aria-live` / `role="alert"`                                  |
+| `app/(clerk)/(app)/assistant/page.tsx` | muted "Transcribed by …" label; localized voice errors; `aria-live` / `role="alert"`                                  |
 | `lib/i18n/{ur,en}.ts`          | new `voice.*` keys + `common.dismiss` each                                                                            |
 | `.env.example`                 | `ASSEMBLYAI_API_KEY` section (replaces never-wired `OPENAI_WHISPER_API_KEY`)                                          |
 | `AUDIT.md`                     | §12 Post-Audit Dependency & Service Log (vitest, AssemblyAI)                                                          |
@@ -845,7 +845,7 @@ rendered as a **second input box** stacked on the composer.
 | File                               | Change                                                                                       |
 | ---------------------------------- | -------------------------------------------------------------------------------------------- |
 | `convex/schema.ts`                 | `imports.storageId` (raw-file audit trail) + `imports.skippedCount`                          |
-| `app/(app)/import/page.tsx`        | Full rewrite: upload card, preview, history with status badges, localized error toasts       |
+| `app/(clerk)/(app)/import/page.tsx`        | Full rewrite: upload card, preview, history with status badges, localized error toasts       |
 | `lib/i18n/ur.ts`, `lib/i18n/en.ts` | ~57 `import.*` keys each (preview table, history, 11 error messages)                         |
 | `package.json`                     | `papaparse@5.7.0` (dependency) + `@types/papaparse@5.5.2` (devDependency), both pinned exact |
 
@@ -959,10 +959,10 @@ dashboard card, **not** a written conversation message. No `lib/ai/` changes.
 | `convex/users.ts` | `updateNotificationPrefs` mutation |
 | `convex/summary.ts` | `getIntelligenceData` also returns `monthsWithSpend` per category |
 | `lib/finance/calculations.ts` | `budgetThresholdSeverity` (shared by the toast + the card) |
-| `app/(app)/dashboard/page.tsx` | mounts `<ProactiveAlerts />` above the stat cards |
-| `app/(app)/budgets/page.tsx` | mounts `<RecurringBillsSection />` |
-| `app/(app)/settings/page.tsx` | notification toggles wired to `notificationPrefs` |
-| `app/(app)/transactions/page.tsx` | budget-warning toast uses `budgetThresholdSeverity` |
+| `app/(clerk)/(app)/dashboard/page.tsx` | mounts `<ProactiveAlerts />` above the stat cards |
+| `app/(clerk)/(app)/budgets/page.tsx` | mounts `<RecurringBillsSection />` |
+| `app/(clerk)/(app)/settings/page.tsx` | notification toggles wired to `notificationPrefs` |
+| `app/(clerk)/(app)/transactions/page.tsx` | budget-warning toast uses `budgetThresholdSeverity` |
 | `lib/i18n/{ur,en}.ts` | `proactive.*` / `summary.*` / `recurring.*` keys |
 
 ### Tests

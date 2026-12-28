@@ -233,7 +233,12 @@ export function Landing({ initialLang = "ur" }: { initialLang?: Lang }) {
         </header>
 
         <div id="main-content" tabIndex={-1} className="relative z-[1] mx-auto grid max-w-[1200px] items-center outline-none gap-12 px-5 pb-20 pt-8 sm:px-8 lg:min-h-[min(calc(100dvh-76px),860px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:pb-24">
-          <motion.div {...enter(0)} className="flex flex-col gap-6">
+          {/* Slides but never starts invisible: hidden text would wait for the scripts to load. */}
+          <motion.div
+            {...enter(0)}
+            initial={reduceMotion ? undefined : { y: 16 }}
+            className="flex flex-col gap-6"
+          >
             <h1
               className={
                 ur
