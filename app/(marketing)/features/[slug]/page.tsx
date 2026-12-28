@@ -11,7 +11,7 @@ import {
   parseMarketingLang,
   withLang,
 } from "@/lib/marketing/features";
-import { absoluteUrl, jsonLd, marketingMetadata } from "@/lib/marketing/seo";
+import { absoluteUrl, jsonLd, marketingMetadata, metaDescription } from "@/lib/marketing/seo";
 import { cn } from "@/lib/utils";
 
 export const dynamicParams = false;
@@ -31,7 +31,7 @@ export async function generateMetadata(
     path: `/features/${slug}`,
     lang,
     title: `${f[lang].title} | Raqam AI`,
-    description: f[lang].summary,
+    description: metaDescription(f[lang].summary),
   });
 }
 

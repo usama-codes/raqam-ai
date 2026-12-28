@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sitemap from "../../app/sitemap";
 import { isMarketingPath, mayBeSignedIn } from "../../lib/marketing/routing";
-import { jsonLd, marketingMetadata } from "../../lib/marketing/seo";
+import { jsonLd, marketingMetadata, metaDescription } from "../../lib/marketing/seo";
 
 describe("public page routing", () => {
   it("treats only the landing and feature pages as public marketing", () => {
@@ -32,5 +32,13 @@ describe("search metadata", () => {
 
   it("cannot close the script tag", () => {
     expect(jsonLd({ a: "</script>" })).not.toContain("</script>");
+  });
+});
+
+describe("metaDescription", () => {
+  it("drops closing sentences that don't fit and keeps short text whole", () => {
+    expect(metaDescription("One. Two. Three.", 10)).toBe("One. Two.");
+    expect(metaDescription("پہلا جملہ۔ دوسرا جملہ۔", 12)).toBe("پہلا جملہ۔");
+    expect(metaDescription("Short.")).toBe("Short.");
   });
 });

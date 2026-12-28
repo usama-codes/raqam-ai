@@ -4,7 +4,12 @@ import {
   type NextFetchEvent,
   type NextRequest,
 } from "next/server";
-import { isMarketingPath, mayBeSignedIn } from "@/lib/marketing/routing";
+import { parseMarketingLang } from "@/lib/marketing/features";
+import {
+  isMarketingPath,
+  MARKETING_LANG_HEADER,
+  mayBeSignedIn,
+} from "@/lib/marketing/routing";
 
 // Clerk routes that do NOT require authentication
 const isPublicRoute = createRouteMatcher(["/", "/login(.*)", "/signup(.*)"]);
@@ -31,7 +36,14 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
   if (isMarketingPath(pathname)) {
     const checkSession = pathname === "/" && mayBeSignedIn(req.cookies.getAll());
-    if (!checkSession) return NextResponse.next();
+    if (!checkSession) {
+      const headers = new Headers(req.headers);
+      headers.set(
+        MARKETING_LANG_HEADER,
+        parseMarketingLang(req.nextUrl.searchParams.get("lang") ?? undefined),
+      );
+      return NextResponse.next({ request: { headers } });
+    }
   }
   return withClerk(req, event);
 }

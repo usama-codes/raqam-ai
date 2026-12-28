@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import {
   Geist,
@@ -7,8 +6,8 @@ import {
   Noto_Nastaliq_Urdu,
   Noto_Sans_Arabic,
 } from "next/font/google";
-import { SITE_URL } from "@/lib/marketing/seo";
-import "./globals.css";
+import type { MarketingLang } from "@/lib/marketing/features";
+import "@/app/globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,28 +45,21 @@ const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: "Raqam-AI — Urdu AI Financial Literacy & Budgeting Platform",
-  description:
-    "A financially literate Pakistani friend who understands your finances, explains them in Urdu, helps you make better decisions, and safely performs a small set of useful actions on your behalf.",
-  verification: {
-    google: [
-      "BbzGmDjoAfBa8FzfiFOF1kFP4S4fq3gimJ1A8ijhFZ0",
-      "7bM1AXE0vSsjMrESa4Ar_2r-EGM8jPeUtPBVn1SyOxQ",
-    ],
-    other: {
-      "ahrefs-site-verification":
-        "e7f9b2e3ab9af3f467c1a8163f95a7e9854ba14c99b4dbb14dc1e70b4fc5a566",
-    },
-  },
-};
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/**
+ * The <html> and <body> shared by the two root layouts: app/(marketing), which
+ * picks the language per request, and app/(clerk), whose pages stay static.
+ */
+export function RootDocument({
+  lang,
+  children,
+}: {
+  lang: MarketingLang;
+  children: React.ReactNode;
+}) {
   return (
     <html
-      lang="ur"
-      dir="rtl"
+      lang={lang}
+      dir={lang === "ur" ? "rtl" : "ltr"}
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${notoSansArabic.variable} ${manrope.variable} ${notoNastaliqUrdu.variable} h-full antialiased`}
     >

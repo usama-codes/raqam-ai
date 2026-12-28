@@ -196,11 +196,11 @@ _None — phase complete._
 
 | File                            | Change                                          |
 | ------------------------------- | ----------------------------------------------- |
-| `app/layout.tsx`                | `ClerkProvider` wrapping entire app             |
+| `app/(clerk)/layout.tsx`        | `ClerkProvider` wrapping every account page     |
 | `app/(clerk)/(app)/layout.tsx`          | `ConvexClientProvider` + `UserCreationGuard`    |
 | `app/(clerk)/(auth)/login/page.tsx`     | Clerk `SignIn` component with styled appearance |
 | `app/(clerk)/(auth)/signup/page.tsx`    | Clerk `SignUp` component with styled appearance |
-| `app/page.tsx`                  | Server-side auth-aware redirect                 |
+| `app/(marketing)/page.tsx`      | Server-side auth-aware redirect                 |
 | `components/layout/sidebar.tsx` | Dynamic user info from Clerk + sign out button  |
 | `.env.example`                  | Added Clerk redirect URL variables              |
 
