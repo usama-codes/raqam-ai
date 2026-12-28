@@ -514,6 +514,7 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
       "bakery",
       "restaurant",
       "cafe",
+      "coffee",
       "grocery",
       "imtiaz",
       "sabzi",
@@ -528,6 +529,7 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
       "pharmacy",
       "medicine",
       "dawa",
+      "dawai",
       "doctor",
       "dispensary",
       "lab test",
@@ -542,6 +544,7 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
       "tuition",
       "fee",
       "books",
+      "bookstore",
       "stationary",
     ],
   ],
@@ -555,6 +558,7 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
       "chaseup",
       "store",
       "market",
+      "supermarket",
       "shoes",
       "clothes",
       "garment",
@@ -578,11 +582,28 @@ const CATEGORY_KEYWORDS: [string, string[]][] = [
   ["salary", ["salary", "payroll"]],
   [
     "freelance",
-    ["freelance", "fiverr", "upwork", "client payment", "retainer"],
+    [
+      "freelance",
+      "freelancer",
+      "fiverr",
+      "upwork",
+      "client payment",
+      "retainer",
+    ],
   ],
   ["savings", ["saving", "savings", "bachat"]],
   ["gifts", ["gift", "eidi"]],
 ];
+
+/**
+ * Whole-word match (optional plural "s"), so "fee" does not match "coffee".
+ * Only letters count as word characters: bank narrations glue keywords to
+ * digits and punctuation ("JAZZCASH0300…", "KFC_LAHORE"). Keywords must not
+ * contain regex metacharacters.
+ */
+function matchesKeyword(desc: string, keyword: string): boolean {
+  return new RegExp(`(?<!\\p{L})${keyword}s?(?!\\p{L})`, "u").test(desc);
+}
 
 /** Rule-based category suggestion from the transaction description. */
 export function suggestCategory(description: string): string | undefined {
@@ -590,7 +611,7 @@ export function suggestCategory(description: string): string | undefined {
   if (!desc) return undefined;
   for (const [category, keywords] of CATEGORY_KEYWORDS) {
     for (const keyword of keywords) {
-      if (desc.includes(keyword)) return category;
+      if (matchesKeyword(desc, keyword)) return category;
     }
   }
   return undefined;
