@@ -11,8 +11,10 @@
 // the dashboard, budgets, goals, and assistant history. Safe to re-run.
 //
 // `clearDemo` undoes it (clears the seeded finance data for the email).
+//
+// These are internal: run them from the CLI or dashboard, as shown above.
 
-import { mutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 
@@ -128,7 +130,7 @@ function foodRows(total: number): Row[] {
   return parts.map((amt, i) => ["food", amt, days[i], labels[i]] as Row);
 }
 
-export const demo = mutation({
+export const demo = internalMutation({
   args: { email: v.string() },
   handler: async (ctx: MutationCtx, args: { email: string }) => {
     const user = await ctx.db
@@ -375,7 +377,7 @@ export const demo = mutation({
 });
 
 /** Undo demo — clears the seeded finance data for the given email. */
-export const clearDemo = mutation({
+export const clearDemo = internalMutation({
   args: { email: v.string() },
   handler: async (ctx: MutationCtx, args: { email: string }) => {
     const user = await ctx.db
