@@ -11,19 +11,51 @@ npm run typecheck && npm run lint && npm test && npm run build && npx convex cod
 
 ---
 
-## 1. Convex — production deployment
+## Which backend is which
+
+The hosted site and the testing setup use two separate Convex deployments in the
+same project (`usama-ayaz` / `raqam-ai`):
+
+| Backend | Convex deployment | Used for |
+| --- | --- | --- |
+| **Live** | `perceptive-anaconda-96` (a *dev*-type deployment) | The hosted site. Holds real user data. |
+| **Testing** | `beloved-gnu-512` (`dev/testing`) | Trying out changes. Safe to break. |
+
+The live site does **not** use the project's Convex production deployment, which
+is empty. `npx convex deploy` and `--prod` go to that empty deployment, so they
+have no effect on the live site. Don't use them here.
+
+**Working on a change:** point your checkout at testing once, then work as usual.
 
 ```
-npx convex deploy          # creates / pushes to the prod deployment
+npx convex deployment select usama-ayaz:raqam-ai:dev/testing
+npx convex dev
 ```
 
-Set the server-side env vars **on the production deployment** (Convex Dashboard →
-your prod deployment → Settings → Environment Variables, or `--prod` on the CLI):
+`select` writes the testing values to `.env.local`. Check that
+`CONVEX_DEPLOYMENT` there says `beloved-gnu-512` before you run `npx convex dev`:
+it pushes your code to whatever is selected, and older checkouts may still point
+at live.
+
+Testing has no email, SMS, speech or AI keys, so it never sends real alerts. Add
+your own AI key in Settings to try the assistant.
+
+**Updating live:** see [Redeploys](#6-redeploys).
+
+If you run your own copy of Raqam AI, use your own deployment names instead.
+
+---
+
+## 1. Convex — live backend settings
+
+The live backend already has these. Set the server-side env vars in the Convex
+Dashboard (the live deployment → Settings → Environment Variables) or on the CLI.
+`--deployment` names the backend, so the command works whatever is selected:
 
 ```
-npx convex env set AI_KEY_ENCRYPTION_SECRET "$(openssl rand -base64 32)" --prod
-npx convex env set ASSEMBLYAI_API_KEY           <key> --prod
-npx convex env set CLERK_ISSUER                 <clerk-issuer-url> --prod
+npx convex env set AI_KEY_ENCRYPTION_SECRET "$(openssl rand -base64 32)" --deployment perceptive-anaconda-96   # new backend only
+npx convex env set ASSEMBLYAI_API_KEY           <key> --deployment perceptive-anaconda-96
+npx convex env set CLERK_ISSUER                 <clerk-issuer-url> --deployment perceptive-anaconda-96
 ```
 
 - `AI_KEY_ENCRYPTION_SECRET` — encrypts the AI keys users add in Settings. **Without
@@ -33,12 +65,12 @@ npx convex env set CLERK_ISSUER                 <clerk-issuer-url> --prod
   users without a key run on yours, for example for a demo. Off by default.
 - `ASSEMBLYAI_API_KEY` — primary voice transcription. Optional (falls back to
   the user's own key, then Web Speech).
-- `CLERK_ISSUER` — the **production** Clerk instance's Frontend API / issuer URL
-  (`convex/auth.config.ts` falls back to a hardcoded dev value if unset — always
-  set it in prod). The prod Clerk instance also needs a JWT template named
+- `CLERK_ISSUER` — the Clerk instance's Frontend API / issuer URL. It must be the
+  same instance as the Clerk keys on Vercel (`convex/auth.config.ts` falls back to
+  a hardcoded value if unset). The Clerk instance also needs a JWT template named
   `convex` with `aud: "convex"`.
 
-Note the prod deployment URL — it becomes `NEXT_PUBLIC_CONVEX_URL` on Vercel.
+The live deployment URL becomes `NEXT_PUBLIC_CONVEX_URL` on Vercel.
 
 ### 1a. Alert notifications — Gmail SMTP + AWS End User Messaging
 
@@ -48,12 +80,12 @@ just fails silently per-send and retries next sweep; the other channel still
 goes out. See `.env.example` for the full comments.
 
 ```
-npx convex env set GMAIL_USER            <gmail-address> --prod
-npx convex env set GMAIL_APP_PASSWORD    <16-char-app-password> --prod
-npx convex env set AWS_REGION            us-east-1 --prod
-npx convex env set AWS_ACCESS_KEY_ID     <iam-access-key-id> --prod
-npx convex env set AWS_SECRET_ACCESS_KEY <iam-secret-key> --prod
-npx convex env set AWS_SMS_SENDER_ID     RaqamAI --prod
+npx convex env set GMAIL_USER            <gmail-address> --deployment perceptive-anaconda-96
+npx convex env set GMAIL_APP_PASSWORD    <16-char-app-password> --deployment perceptive-anaconda-96
+npx convex env set AWS_REGION            us-east-1 --deployment perceptive-anaconda-96
+npx convex env set AWS_ACCESS_KEY_ID     <iam-access-key-id> --deployment perceptive-anaconda-96
+npx convex env set AWS_SECRET_ACCESS_KEY <iam-secret-key> --deployment perceptive-anaconda-96
+npx convex env set AWS_SMS_SENDER_ID     RaqamAI --deployment perceptive-anaconda-96
 ```
 
 **Gmail** — turn on 2-Step Verification on the sending Google account, then
@@ -92,7 +124,11 @@ generate an App Password at https://myaccount.google.com/apppasswords
    confirm however phone numbers are captured (Clerk) normalizes to that
    format.
 
-## 2. Clerk — production instance
+## 2. Clerk — production instance (not set up yet)
+
+The live site currently runs on a Clerk development instance. Moving to a
+production instance creates new user IDs, so existing accounts would need to be
+migrated. If you do move:
 
 - Create a **Production** instance in the Clerk dashboard (separate keys from dev).
 - Add the Vercel domain(s) to the allowed origins / redirect URLs.
@@ -112,9 +148,9 @@ Variables, **Production** scope) — mirror `.env.example`:
 
 | Var | Value |
 | --- | --- |
-| `NEXT_PUBLIC_CONVEX_URL` | the prod Convex URL from step 1 |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | prod Clerk publishable key |
-| `CLERK_SECRET_KEY` | prod Clerk secret key |
+| `NEXT_PUBLIC_CONVEX_URL` | the live Convex URL from step 1 |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key |
+| `CLERK_SECRET_KEY` | Clerk secret key |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `/login` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/signup` |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/dashboard` |
@@ -132,10 +168,10 @@ their own deployment env.
   `memory` note on JSON args):
 
 ```
-npx convex run seed:demo '{"email":"<demo account email>"}' --prod
+npx convex run seed:demo '{"email":"<demo account email>"}' --deployment perceptive-anaconda-96
 ```
 
-- Undo any time with `npx convex run seed:clearDemo '{"email":"..."}' --prod`.
+- Undo any time with `npx convex run seed:clearDemo '{"email":"..."}' --deployment perceptive-anaconda-96`.
 
 ## 5. Post-deploy smoke test = the 5-minute judge script
 
@@ -156,5 +192,16 @@ Run these on the **deployed** URL, signed in as the demo account:
 ## 6. Redeploys
 
 - Code push to the linked branch → Vercel auto-builds.
-- Convex schema/function changes → `npx convex deploy` (run it before or with
-  the Vercel deploy so the client and backend agree).
+- Convex schema/function changes → test them on the testing backend, merge, then
+  push from an up-to-date `main` (in **Git Bash** on Windows):
+
+  ```
+  git switch main && git pull
+  CONVEX_DEPLOYMENT=dev:perceptive-anaconda-96 npx convex dev --once --codegen disable
+  npx convex deployment select usama-ayaz:raqam-ai:dev/testing
+  ```
+
+  Don't skip the last line. The push rewrites `.env.local` to point at live, and
+  `select` switches it back to testing.
+
+  Do this before or with the Vercel deploy so the client and backend agree.
