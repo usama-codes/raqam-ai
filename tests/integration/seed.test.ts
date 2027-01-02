@@ -5,8 +5,9 @@
 
 import { convexTest } from "convex-test";
 import { describe, test, expect } from "vitest";
-import { api } from "@/convex/_generated/api";
+import { internal } from "@/convex/_generated/api";
 import schema from "@/convex/schema";
+import * as seed from "@/convex/seed";
 import { modules, seedUser, SUBJECT_A } from "./_helpers";
 
 const EMAIL = "clerk-user-a@example.com"; // seedUser derives this from SUBJECT_A
@@ -16,7 +17,7 @@ describe("seed:demo", () => {
     const t = convexTest(schema, modules);
     await seedUser(t, SUBJECT_A);
 
-    const res = await t.mutation(api.seed.demo, { email: EMAIL });
+    const res = await t.mutation(internal.seed.demo, { email: EMAIL });
     expect(res.transactions).toBeGreaterThan(30);
 
     const txns = await t.run((ctx) => ctx.db.query("transactions").collect());
@@ -50,14 +51,14 @@ describe("seed:demo", () => {
     const t = convexTest(schema, modules);
     await seedUser(t, SUBJECT_A);
 
-    await t.mutation(api.seed.demo, { email: EMAIL });
-    await t.mutation(api.seed.demo, { email: EMAIL }); // no duplication / crash
+    await t.mutation(internal.seed.demo, { email: EMAIL });
+    await t.mutation(internal.seed.demo, { email: EMAIL }); // no duplication / crash
     const afterReseed = await t.run((ctx) =>
       ctx.db.query("savingsGoals").collect(),
     );
     expect(afterReseed).toHaveLength(2);
 
-    await t.mutation(api.seed.clearDemo, { email: EMAIL });
+    await t.mutation(internal.seed.clearDemo, { email: EMAIL });
     expect(await t.run((ctx) => ctx.db.query("transactions").collect())).toHaveLength(0);
     expect(await t.run((ctx) => ctx.db.query("savingsGoals").collect())).toHaveLength(0);
     expect(await t.run((ctx) => ctx.db.query("conversations").collect())).toHaveLength(0);
@@ -67,7 +68,15 @@ describe("seed:demo", () => {
   test("throws for an unknown email", async () => {
     const t = convexTest(schema, modules);
     await expect(
-      t.mutation(api.seed.demo, { email: "nobody@example.com" }),
+      t.mutation(internal.seed.demo, { email: "nobody@example.com" }),
     ).rejects.toThrow(/No user with email/);
+  });
+});
+
+// The seed helpers are CLI-only tools.
+describe("seed helpers stay internal", () => {
+  test.each(Object.entries(seed))("%s is internal", (_name, fn) => {
+    expect(fn).toHaveProperty("isInternal", true);
+    expect(fn).not.toHaveProperty("isPublic");
   });
 });

@@ -80,6 +80,8 @@ export const getFinancialSummary = query({
         };
       },
     );
+    // Biggest first: the dashboard names the first entry as the top spend.
+    categoryBreakdown.sort((a, b) => b.amount - a.amount);
 
     // Recent transactions (last 5 of this month, newest first)
     const sortedMonthTx = [...allTransactions].sort(

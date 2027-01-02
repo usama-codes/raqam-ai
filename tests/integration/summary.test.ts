@@ -35,6 +35,19 @@ describe("summary.getFinancialSummary", () => {
     expect(s.recentTransactions.length).toBeLessThanOrEqual(5);
   });
 
+  test("lists the biggest spending category first, whatever order it was added in", async () => {
+    const t = convexTest(schema, modules);
+    const { userId, cat } = await seedUser(t);
+    const asUser = t.withIdentity({ subject: SUBJECT_A });
+
+    await addTxn(t, userId, cat("phone"), "expense", 1_200, midMonth(0));
+    await addTxn(t, userId, cat("food"), "expense", 15_800, midMonth(0));
+    await addTxn(t, userId, cat("utilities"), "expense", 8_000, midMonth(0));
+
+    const s = await asUser.query(api.summary.getFinancialSummary, {});
+    expect(s.categoryBreakdown.map((c) => c.name)).toEqual(["food", "utilities", "phone"]);
+  });
+
   test("savings rate is 0 when there is no income", async () => {
     const t = convexTest(schema, modules);
     const { userId, cat } = await seedUser(t);
