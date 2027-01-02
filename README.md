@@ -59,6 +59,10 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Maintainers: select the testing backend before running `npx convex dev`, so that
+unfinished code never reaches the live site. See
+[`docs/DEPLOY.md`](docs/DEPLOY.md#which-backend-is-which).
+
 Open [http://localhost:3000](http://localhost:3000).
 
 Set the client and authentication values in `.env.local`:
@@ -126,8 +130,10 @@ docs/         Deployment notes and implementation specifications
 Raqam AI uses Vercel for the Next.js application and Convex for backend
 functions and data:
 
-1. Create production Clerk and Convex deployments.
-2. Deploy backend functions with `npx convex deploy`.
+1. Create Clerk and Convex deployments for your copy.
+2. Deploy the backend functions with `npx convex deploy`. The hosted Raqam AI site
+   is different: see [`docs/DEPLOY.md`](docs/DEPLOY.md) for its live and testing
+   backends.
 3. Configure Convex server secrets, including `AI_KEY_ENCRYPTION_SECRET` and any
    optional integration keys.
 4. Configure Vercel with the public Convex URL and Clerk variables.

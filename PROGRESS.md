@@ -1168,7 +1168,7 @@ New tests: `tests/integration/{audit-log,seed}.test.ts`; cases added to
 ### Manual — left for the user (`docs/DEPLOY.md` §5)
 
 - [ ] Deploy (Vercel + Convex prod, prod Clerk instance, prod env vars).
-- [ ] Seed the demo account: `npx convex run seed:demo '{"email":"..."}' --prod`.
+- [ ] Seed the demo account: `npx convex run seed:demo '{"email":"..."}' --deployment perceptive-anaconda-96`.
 - [ ] `/login` + `/signup` look on-brand after the `@clerk/ui` removal.
 - [ ] `/onboarding` — 3 steps at 320 px RTL; skip + finish both work.
 - [ ] Landing — ur⇄en toggle, both `dir`s, at 320 / 768 / 1280 px; scripted
